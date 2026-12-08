@@ -109,6 +109,9 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" \
 
 (`stat -f%z` unter macOS, `stat -c%s` unter Linux.)
 
+**Puls von der Handy-App:** `PUT /api/v1/heart-rate?path=<Pfad aus dem Manifest>` (gleiches Token, Header `X-Avinox-Device` optional). Body:
+`{"points": [[unix_s, bpm, "w"|"m"], …], "origin": "apple_health"|"health_connect"}`. Die Punkte sind aufsteigend (`w` = Workout-Serie, `m` = Einzelmessung), höchstens 50.000, bpm 20–250. Punkte außerhalb der Fahrt ±10 min werden verworfen; leere `points` melden „gesucht, nichts gefunden“. Antwort: `{"ok": true, "source": "app_mixed", "points": n, "belt": false}`. Hat die Fahrt Gurt-Puls (`belt: true`), wird der Wert gespeichert, angezeigt bleibt der Gurt. Unbekannter Pfad: `404`, kaputter Body: `400`, Fahrt ohne Uhrzeit: `409`. Daten der App überschreibt der HealthLog-Abruf nicht (ein manueller Abruf schon).
+
 Ohne ESP32 lassen sich Dateien auch über die Webseite hochladen: **Einstellungen → Dateien hochladen**, dann den Ordner des Display-Laufwerks wählen. Verschlüsselte `ebike_log_*.dat` werden dabei ignoriert.
 
 ## Fahrphysik

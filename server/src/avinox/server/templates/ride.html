@@ -55,7 +55,7 @@
     {% if s.avg_heart_rate_bpm %}{{ figure(s.avg_heart_rate_bpm, t('ride.f.hr'), 'bpm') }}{% endif %}
     {% if s.max_heart_rate_bpm %}{{ figure(s.max_heart_rate_bpm, t('ride.f.max_hr'), 'bpm') }}{% endif %}
   </div>
-  {% if a.hr_source %}<p class="muted small" id="hr-source">{{ t('ride.hr.healthlog' if a.hr_source == 'healthlog_workout' else 'ride.hr.' ~ a.hr_source) }}</p>{% endif %}
+  {% if a.hr_source %}<p class="muted small" id="hr-source">{{ t('ride.hr.healthlog' if a.hr_source == 'healthlog_workout' else 'ride.hr.' ~ a.hr_source ~ ('.' ~ a.hr_origin if a.hr_origin else '')) }}</p>{% endif %}
   </div>
   <div class="gcol">
   <h3 class="group-title g-motor t-motor">{{ t('ride.grp.motor') }}</h3>
