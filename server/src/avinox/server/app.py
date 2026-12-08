@@ -527,6 +527,55 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             synclog.event("file_new" if result.get("new") else "file_known", ip, dev, path=result["path"], size=size, status=200)
         return JSONResponse(result, status_code=409 if result.get("conflict") else 200)
 
+    @app.put("/api/v1/heart-rate", dependencies=[Depends(upload_auth)], tags=["upload"])
+    async def upload_heart_rate(request: Request, path: str):
+        """Pulsdaten der Handy-App (Apple Health / Health Connect) zu einer Fahrt.
+
+        Body: ``{"points": [[unix_s, bpm, "w"|"m"], …], "origin": "apple_health"|"health_connect"}`` (aufsteigend,
+        höchstens 50.000 Punkte, bpm 20–250). Punkte außerhalb der Fahrt ±10 min werden verworfen. Leere ``points``
+        melden „gesucht, nichts gefunden“. Ein Gurt-Puls der Fahrt gewinnt immer (``belt: true``).
+        ``path`` ist der Pfad aus dem Manifest, unbekannt = 404."""
+        ip, dev = client_ip(request), device_header(request)
+
+        def fail(status: int, msg: str):
+            synclog.event("heart_rate_error", ip, dev, path=path, status=status, detail=msg)
+            raise HTTPException(status, msg)
+
+        try:
+            check_length(request, 4 * 1024 * 1024)
+            raw = await read_body(request, 4 * 1024 * 1024)
+        except HTTPException as exc:
+            fail(exc.status_code, str(exc.detail))
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            fail(400, "Kein gültiges JSON")
+        if not isinstance(body, dict):
+            fail(400, "JSON-Objekt erwartet")
+        if body.get("origin") not in ("apple_health", "health_connect"):
+            fail(400, "origin muss 'apple_health' oder 'health_connect' sein")
+        raw_points = body.get("points")
+        if not isinstance(raw_points, list):
+            fail(400, "points: Liste erwartet")
+        if len(raw_points) > 50_000:
+            fail(400, "points: höchstens 50000 Punkte")
+        points: list[tuple[int, int, str]] = []
+        for p in raw_points:
+            ok = isinstance(p, list) and len(p) == 3 and p[2] in ("w", "m")
+            if ok:
+                ok = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in p[:2]) and 20 <= p[1] <= 250 and p[0] > 0
+            if not ok:
+                fail(400, "points: [unix_s, bpm 20-250, 'w'|'m'] erwartet")
+            points.append((int(p[0]), round(p[1]), p[2]))
+        try:
+            result = store.app_heart_rate(path, points, body["origin"], dev)
+        except ValueError:
+            fail(409, "Fahrt hat keine Uhrzeit, Puls nicht zuordenbar")
+        if result is None:
+            fail(404, "Fahrt nicht gefunden")
+        synclog.event("heart_rate", ip, dev, path=normalize_path(path), status=200, detail=f"{result['points']} Punkte, {body['origin']}")
+        return {"ok": True, **result}
+
     @app.post("/api/v1/device/report", dependencies=[Depends(upload_auth)], tags=["upload"])
     async def device_report(request: Request):
         """Lebenszeichen/Syncbericht des ESP32 (JSON, höchstens 16 KB).

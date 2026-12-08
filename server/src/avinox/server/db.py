@@ -111,12 +111,13 @@ CREATE TABLE IF NOT EXISTS ride_meta (
 -- Puls aus HealthLog je Fahrt (Schlüssel = rides.path, bleibt bei Neuberechnung erhalten)
 CREATE TABLE IF NOT EXISTS ride_hr (
     path        TEXT PRIMARY KEY,
-    source      TEXT,               -- healthlog_workout | healthlog_measurements | healthlog_mixed
+    source      TEXT,               -- healthlog_workout | healthlog_measurements | healthlog_mixed | app_workout | app_measurements | app_mixed
     workout_id  TEXT,
     points_json TEXT,               -- [[unix_ts, bpm, "w"|"m"], ...]
     status      TEXT NOT NULL,      -- ok | none | error
     detail      TEXT,
-    fetched_at  TEXT NOT NULL
+    fetched_at  TEXT NOT NULL,
+    origin      TEXT                -- nur bei app_*: apple_health | health_connect
 );
 
 -- Fahrphysik je Fahrt (Zwischenspeicher; cache_key = Datei, Gewicht, CdA, Akku, Code-Version)
@@ -196,6 +197,14 @@ class Database:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._conn.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Spalten nachrüsten, die ältere Datenbanken noch nicht haben (``CREATE TABLE IF NOT EXISTS`` ändert nichts)."""
+        cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(ride_hr)")}
+        if "origin" not in cols:
+            with self._conn:
+                self._conn.execute("ALTER TABLE ride_hr ADD COLUMN origin TEXT")
 
     def execute(self, sql: str, params: tuple | dict = ()) -> sqlite3.Cursor:
         with self._lock, self._conn:

@@ -89,6 +89,8 @@ JSON pro Zeile. `{"general_msg":{"boot_times":n}}` beginnt einen Einschaltvorgan
 
 **Zeit:** `time_now` = `J-M-T-h:m:s` in **UTC+8 ohne Tageswechsel** (Stunde bis über 24, z. B. `2026-10-30-30:45:52` = 22:45:52 UTC). Vor Uhrzeit-Sync Jahr 1970. Fahrt-Ereignisse tragen exakt die Endzeit der Fahrt aus dem `ride_rec`-Header → Zuordnung über Endzeit, sonst Dauer + Distanz (11 von 12 Testfahrten zugeordnet, die zwölfte fehlt in der Datei).
 
+**Erst nach dem Ausschalten vollständig (beobachtet 25.11.2026):** Die Ereignisse der letzten Fahrt stehen erst in der Datei, wenn das Bike nach der Fahrt einmal ausgeschaltet wurde. Wird das Laufwerk vorher gelesen (ESP32 sofort angesteckt), ist die Fahrtdatei in `ride_rec` schon da, `buried_file_cur.json` hat für diese Fahrt aber noch nichts. Die Daten kommen beim nächsten Lesen nach erneutem Einschalten. Die Datei hat dann eine neue Größe und wird neu eingelesen. Erkennbar ist eine solche Fahrt daran, dass die neueste Fahrt mit Uhrzeit keinen Treffer in `match_ride` hat.
+
 Gefundene `event_id`:
 
 | event_id | Inhalt |

@@ -384,6 +384,7 @@ class Store:
                 _ride_stats_dict(combine_device_stats(matched)) if sessions and all(matched) else None
             )
         analysis["hr_source"] = hr_source
+        analysis["hr_origin"] = self._hr_origin(path, hr_source)
         s = analysis["summary"]
         row = {
             "path": path,
@@ -416,6 +417,16 @@ class Store:
         updates = ", ".join(f"{k} = excluded.{k}" for k in row if k != "path")
         self.db.execute(f"INSERT INTO rides({cols}) VALUES ({marks}) ON CONFLICT(path) DO UPDATE SET {updates}", row)
         return self.db.one("SELECT id FROM rides WHERE path = ?", (path,))["id"]
+
+    def _hr_origin(self, path: str, hr_source: str | None) -> str | None:
+        """Herkunft der App-Pulsdaten (``apple_health``/``health_connect``); None bei anderen Quellen oder gemischter Herkunft."""
+        if not hr_source or not hr_source.startswith("app_"):
+            return None
+        paths = self._merge_members(path) or [path] if path.startswith(MERGE_PREFIX) else [path]
+        marks = ",".join("?" * len(paths))
+        rows = self.db.query(f"SELECT DISTINCT origin FROM ride_hr WHERE status = 'ok' AND source LIKE 'app\\_%' ESCAPE '\\' AND path IN ({marks})", tuple(paths))
+        origins = {r["origin"] for r in rows if r["origin"]}
+        return origins.pop() if len(origins) == 1 else None
 
     def _refresh_device_stats(self) -> None:
         for row in self.db.query(f"SELECT file_id, path FROM rides WHERE has_device_stats = 0 AND path NOT LIKE '{MERGE_PREFIX}%'"):
@@ -606,11 +617,17 @@ class Store:
         if "belt" in sources:
             source = "belt"
         elif None in sources:
-            source = None if sources == {None} else "healthlog_mixed"
+            source = None if sources == {None} else self._mixed_source(sources)
         else:
-            source = sources.pop() if len(sources) == 1 else "healthlog_mixed"
+            source = sources.pop() if len(sources) == 1 else self._mixed_source(sources)
         rides = [r for r, _ in parts]
         return merge_rides(rides), source, rides
+
+    @staticmethod
+    def _mixed_source(sources: set) -> str:
+        """Quelle einer Gruppe mit verschiedenen Teilquellen: nur App-Quellen bleiben ``app_mixed``."""
+        real = {x for x in sources if x}
+        return "app_mixed" if real and all(x.startswith("app_") for x in real) else "healthlog_mixed"
 
     def _rebuild_merge(self, group_path: str) -> int | None:
         """Berechnet die Zeile einer zusammengeführten Fahrt neu (Teile bleiben unverändert in files)."""
@@ -756,6 +773,7 @@ class Store:
             "SELECT r.id, r.file_id, r.path, r.start_utc, r.duration_s, h.status, h.fetched_at FROM rides r "
             f"LEFT JOIN ride_hr h ON h.path = r.path WHERE r.start_utc IS NOT NULL AND r.path NOT LIKE '{MERGE_PREFIX}%' "
             "AND json_extract(r.analysis_json, '$.hr_source') IS NOT 'belt' AND (h.status IS NULL OR h.status != 'ok') "
+            "AND (h.source IS NULL OR h.source NOT LIKE 'app\\_%' ESCAPE '\\') "
             "ORDER BY r.start_utc DESC"
         )
 
@@ -811,8 +829,9 @@ class Store:
 
     def healthlog_retry_all(self) -> int:
         """Vergisst alle Fehlschläge (none/error), damit sie erneut abgefragt werden; ok bleibt. Rückgabe = Anzahl."""
-        n = self.db.one("SELECT COUNT(*) AS n FROM ride_hr WHERE status IN ('none', 'error')")["n"]
-        self.db.execute("DELETE FROM ride_hr WHERE status IN ('none', 'error')")
+        where = "status IN ('none', 'error') AND (source IS NULL OR source NOT LIKE 'app\\_%' ESCAPE '\\')"
+        n = self.db.one(f"SELECT COUNT(*) AS n FROM ride_hr WHERE {where}")["n"]
+        self.db.execute(f"DELETE FROM ride_hr WHERE {where}")
         return n
 
     def healthlog_fetch_ride(self, ride_pk: int, fetch=None) -> dict | None:
@@ -833,14 +852,48 @@ class Store:
         status, source = self._hr_fetch_row(row, fetch, datetime.now(UTC))
         return {"status": status, "source": source}
 
-    def _save_hr(self, path: str, status: str, source=None, workout_id=None, points=None, detail=None, now=None) -> None:
+    def _save_hr(self, path: str, status: str, source=None, workout_id=None, points=None, detail=None, now=None, origin=None) -> None:
         self.db.execute(
-            "INSERT INTO ride_hr(path, source, workout_id, points_json, status, detail, fetched_at) VALUES (?,?,?,?,?,?,?) "
+            "INSERT INTO ride_hr(path, source, workout_id, points_json, status, detail, fetched_at, origin) VALUES (?,?,?,?,?,?,?,?) "
             "ON CONFLICT(path) DO UPDATE SET source = excluded.source, workout_id = excluded.workout_id, "
-            "points_json = excluded.points_json, status = excluded.status, detail = excluded.detail, fetched_at = excluded.fetched_at",
+            "points_json = excluded.points_json, status = excluded.status, detail = excluded.detail, "
+            "fetched_at = excluded.fetched_at, origin = excluded.origin",
             (path, source, workout_id, json.dumps([list(p) for p in points]) if points else None, status, detail,
-             (now or datetime.now(UTC)).isoformat(timespec="seconds")),
+             (now or datetime.now(UTC)).isoformat(timespec="seconds"), origin),
         )
+
+    HR_APP_WINDOW_S = 600
+    """Punkte der App dürfen so weit vor/nach der Fahrt liegen."""
+
+    def app_heart_rate(self, path: str, points: list, origin: str, device: str | None = None) -> dict | None:
+        """Speichert die von der App gelieferten Pulspunkte ``[(ts, bpm, "w"|"m"), …]`` (schon geprüft, aufsteigend).
+
+        Punkte außerhalb der Fahrt ±10 min werden verworfen. Leere Liste = „gesucht, nichts gefunden“ (``none``,
+        überschreibt keinen vorhandenen Puls). Danach wird die Fahrt (bzw. ihre Merge-Gruppe) neu verarbeitet.
+        None = unbekannter Pfad; ``ValueError("no_time")`` = Fahrt ohne Uhrzeit.
+        Rückgabe ``{"source", "points", "belt"}``."""
+        path = normalize_path(path)
+        with self._lock:
+            f = self._best_file(path)
+            if not f or classify(path) != "ride" or self.db.one("SELECT 1 FROM deleted_rides WHERE path = ?", (path,)):
+                return None
+            data = self.read_raw(f["id"])
+            header = parse_ride(data).header
+            if not header.has_wallclock:
+                raise ValueError("no_time")
+            lo, hi = header.start - self.HR_APP_WINDOW_S, header.end + self.HR_APP_WINDOW_S
+            kept = sorted({p[0]: tuple(p) for p in points if lo <= p[0] <= hi}.values())
+            existing = self.db.one("SELECT status FROM ride_hr WHERE path = ?", (path,))
+            source = healthlog.source_of(kept).replace("healthlog_", "app_") if kept else None
+            if kept:
+                self._save_hr(path, "ok", source, None, kept, detail=device, origin=origin)
+            elif not existing or existing["status"] != "ok":
+                self._save_hr(path, "none", detail=device, origin=origin)
+            if self._process_ride(f["id"], path, data) is None:
+                log.warning("Fahrt %s nach App-Puls nicht verarbeitbar", path)
+            group = self._merge_group_of(path)
+            row = self.db.one("SELECT json_extract(analysis_json, '$.hr_source') AS s FROM rides WHERE path = ?", (group or path,))
+            return {"source": source, "points": len(kept), "belt": bool(row and row["s"] == "belt")}
 
     def geocode_pending_count(self) -> int:
         row = self.db.one(
