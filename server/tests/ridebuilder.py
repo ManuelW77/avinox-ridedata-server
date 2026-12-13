@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import struct
 
+from avinox.duml_crc import duml_crc16
 from avinox.ride_rec import FRAME_TYPE_SAMPLE, HEADER_SIZE, MAGIC
 
 
@@ -50,7 +51,7 @@ def header(ride_id=1, start=1_800_000_000, end=1_800_000_010, distance=0, ascent
 
 def frame(fields: dict, frame_type: int = FRAME_TYPE_SAMPLE) -> bytes:
     body = encode(fields)
-    return struct.pack("<HH", frame_type, len(body)) + body + b"\0\0"
+    return struct.pack("<HH", frame_type, len(body)) + body + struct.pack("<H", duml_crc16(body))
 
 
 def ride(samples: list[dict], **header_args) -> bytes:

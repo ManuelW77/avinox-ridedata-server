@@ -19,12 +19,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .protobuf import ProtobufError, decode_message, to_signed64
+from .duml_crc import duml_crc16
 
 MAGIC = 0xA5A5A5A5
 HEADER_SIZE = 251
 FRAME_TYPE_SAMPLE = 0x02EB
 FRAME_HEAD = 4
-FRAME_TAIL = 2  # Prüfsumme, Verfahren noch unbekannt; wird nicht geprüft
+FRAME_TAIL = 2  # DJI-DUML CRC16 Prüfsumme (init=0x3692, poly=0x8408)
 
 # Zeitwerte unterhalb dieser Grenze sind Sekunden seit Geräte-Start, keine Unix-Zeit.
 # Das kommt bei Fahrten vor, bevor das Display zum ersten Mal die Uhrzeit hatte.
@@ -277,10 +278,15 @@ def parse_ride(data: bytes) -> Ride:
             ride.warnings.append(f"Frame bei Byte {pos} abgeschnitten")
             break
         if frame_type == FRAME_TYPE_SAMPLE:
-            try:
-                ride.samples.append(sample_from_fields(decode_message(data[pos + FRAME_HEAD : body_end])))
-            except ProtobufError as exc:
-                ride.warnings.append(f"Frame bei Byte {pos} unlesbar: {exc}")
+            pb_data = data[pos + FRAME_HEAD : body_end]
+            expected_crc, = struct.unpack_from("<H", data, body_end)
+            if duml_crc16(pb_data) != expected_crc:
+                ride.warnings.append(f"Frame bei Byte {pos} hat ungültige Prüfsumme (erwartet {expected_crc:04X}) - Übersprungen")
+            else:
+                try:
+                    ride.samples.append(sample_from_fields(decode_message(pb_data)))
+                except ProtobufError as exc:
+                    ride.warnings.append(f"Frame bei Byte {pos} unlesbar: {exc}")
         else:
             ride.warnings.append(f"Unbekannter Frame-Typ 0x{frame_type:04X} bei Byte {pos}")
         pos = body_end + FRAME_TAIL
