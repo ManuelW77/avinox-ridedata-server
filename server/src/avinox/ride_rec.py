@@ -281,11 +281,12 @@ def parse_ride(data: bytes) -> Ride:
             pb_data = data[pos + FRAME_HEAD : body_end]
             expected_crc, = struct.unpack_from("<H", data, body_end)
             if duml_crc16(pb_data) != expected_crc:
-                ride.warnings.append(f"Frame bei Byte {pos} hat ungültige Prüfsumme (erwartet {expected_crc:04X})")
-            try:
-                ride.samples.append(sample_from_fields(decode_message(pb_data)))
-            except ProtobufError as exc:
-                ride.warnings.append(f"Frame bei Byte {pos} unlesbar: {exc}")
+                ride.warnings.append(f"Frame bei Byte {pos} hat ungültige Prüfsumme (erwartet {expected_crc:04X}) - Übersprungen")
+            else:
+                try:
+                    ride.samples.append(sample_from_fields(decode_message(pb_data)))
+                except ProtobufError as exc:
+                    ride.warnings.append(f"Frame bei Byte {pos} unlesbar: {exc}")
         else:
             ride.warnings.append(f"Unbekannter Frame-Typ 0x{frame_type:04X} bei Byte {pos}")
         pos = body_end + FRAME_TAIL
