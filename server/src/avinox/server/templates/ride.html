@@ -67,6 +67,21 @@
     {% if a.battery.used_pct is not none %}{{ figure_text(a.battery.start_pct ~ ' → ' ~ a.battery.end_pct ~ ' %', t('ride.f.battery')) }}{% endif %}
   </div>
   </div>
+  {% set _rk = a.energy.rider_kj %}{% set _mk = a.energy.motor_kj %}
+  {% if _rk is not none and _mk is not none and _rk + _mk > 0 %}
+  {% set _rp = (100 * _rk / (_rk + _mk)) | round | int %}{% set _mp = 100 - _rp %}
+  {% set _rw = (_rk / 3.6) | round | int %}{% set _mw = (_mk / 3.6) | round | int %}
+  <div class="gcol energy-bar">
+    <h3 class="group-title">{{ t('ride.energy_bar.title') }}</h3>
+    <div class="eb-track" role="img" aria-label="{{ t('ride.energy_bar.rider') }} {{ _rp }} % · {{ _rw }} Wh, {{ t('ride.energy_bar.motor') }} {{ _mp }} % · {{ _mw }} Wh">
+      <span class="rider" style="width: {{ 100 * _rk / (_rk + _mk) }}%"></span><span class="motor" style="width: {{ 100 * _mk / (_rk + _mk) }}%"></span>
+    </div>
+    <div class="eb-labels" aria-hidden="true">
+      <span class="eb-rider">{{ t('ride.energy_bar.rider') }} {{ _rp }} % · {{ _rw }} Wh</span>
+      <span class="eb-motor">{{ t('ride.energy_bar.motor') }} {{ _mp }} % · {{ _mw }} Wh</span>
+    </div>
+  </div>
+  {% endif %}
   </div>
 </section>
 <section class="card ai-card ai-summary t-neutral" data-ai="summary compare" hidden><div class="ai-body"></div></section>
