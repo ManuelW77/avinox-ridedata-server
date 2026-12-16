@@ -60,6 +60,9 @@ _BURIED_BASELINE: dict[str, frozenset[str]] = {
     ),
     "battery_circle": _fs("number"),
     "battery_life_data": _fs("total_trip", "total_climb"),
+    "device_hms": _fs("click", "level", "number", "type"),
+    "eb_cilck": _fs("action_type", "ele_id", "screen_name"),
+    "eb_exprouse": _fs("book_distance", "book_reverse", "book_time", "duration", "ele_id", "exprouse_type", "status"),
 }
 # Schlüssel in general_msg (Kopfzeile je Einschaltvorgang)
 _GENERAL_KEYS = frozenset({"Product_type", "boot_times"})
