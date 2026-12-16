@@ -6,7 +6,8 @@ Stand: 12.11.2026. Bike: Amflow PR mit DJI Avinox, App auf dem iPhone.
 
 | Weg | Ergebnis |
 |---|---|
-| Display per USB-C ans iPhone/Rechner | **Funktioniert.** Display meldet sich als USB-Laufwerk. So liegen die Daten in `_demo-data/`. |
+| Display per USB-C an Rechner (Mac) | **Funktioniert.** Display meldet sich als USB-Laufwerk. So liegen die Daten in `_demo-data/`. |
+| Display per USB-C direkt ans iPhone (C auf C) | **Funktioniert nicht** (08.12.2026): iPhone lädt nur, kein Laufwerk. Vermutlich USB-C-Rollen (Display liefert Strom, iPhone wird Gerät). Mit Adapter USB-C→USB-A + Kabel A→C ungetestet. |
 | Strava-Auto-Sync | Offiziell, aber dünn: FIT mit Fahrerleistung, Motorleistung nicht belegt. Auflösung laut Forum 10 s, nach Update evtl. 1 s. |
 | ANT+ / BLE an Garmin | Geht nicht. Display empfängt nur (Pulsgurt), sendet keine E-Bike-Daten (kein ANT+ LEV). |
 | Live-BLE mitlesen | Kein öffentlicher Decoder. BikeBridge (codeberg.org/bg443/BikeBridge) forscht daran. |
@@ -22,7 +23,7 @@ Stand: 12.11.2026. Bike: Amflow PR mit DJI Avinox, App auf dem iPhone.
 | `ride_rec/**/ride_rec_index.dat` | 24 Byte: uint32 erste ID, letzte ID, letzte ID, ein weiterer Wert; Rest 0. |
 | `ebike_log_<n>_<datum>_<zeit>.dat` | 2482 Systemlogs, zusammen ca. 3 GB, einzeln bis 268 MB. Kennung `DGS_EB100` / `DJI_LOG_V3`. Inhalt **verschlüsselt** (Entropie 7,5–7,8 Bit/Byte, sich wiederholende 8-Byte-Blöcke). Ohne DJI-Schlüssel nicht lesbar, wird nicht verfolgt. |
 | `buried_rec/buried_file_cur.json` | **Nutzungsstatistik** („buried point“ = Analytics), JSON-Zeilen mit `event_id`, ca. 1000 Zeilen, siehe unten. Lesbar. |
-| `hms_rec/hms_current_storage.proto` | Meldungen (DJI „HMS“): 32 Byte Header (Magic, Version, Seriennummer ab Offset 8), dann Frames Typ `0x01EB`; Protobuf Feld 1 = Code, Feld 4 = Unix-Zeit. Hier ein Eintrag (Code 43947 = `0xABAB`, Zeitpunkt des Anschlusses an den Rechner); er entsteht bei jedem Anschluss neu, ist also ein Marker und wird vom Server verworfen (`IGNORED_CODES`). Übrige Codes unbekannt. Parser: `server/src/avinox/hms.py`. |
+| `hms_rec/hms_current_storage.proto` | Meldungen (DJI „HMS“): 32 Byte Header (Magic, Version, Seriennummer ab Offset 8), dann Frames Typ `0x01EB`; Protobuf Feld 1 = Code, Feld 4 = Unix-Zeit. Hier ein Eintrag (Code 43947 = `0xABAB`, Zeitpunkt des Anschlusses an den Rechner); er entsteht bei jedem Anschluss neu, ist also ein Marker und wird vom Server verworfen (`IGNORED_CODES`). Übrige Codes unbekannt, öffentlich keine Liste (Suche 16.12.2026). Beobachtet: `0x27030002`/`0x27030003` (29.11., gleiche Sekunde) und `0x27030003` + `0x2701007A` (08.12.): jeweils im Stand ohne Fahrt (08.12.: 7 min eingeschaltet, 0 km, Akku 57 %, 16–17 °C, Firmware unverändert 01.03.03.50). `0x2703xxxx` kam mit `level` 2 und war 24 s später mit `level` 0 wieder weg, `0x2701007A` hatte `level` 3 (siehe `device_hms`). Die oberen 16 Bit sehen nach Baugruppe aus (`0x2701`, `0x2703`), die unteren nach der Meldung – vermutet. Parser: `server/src/avinox/hms.py`. |
 | `System/ebike_log_index.dat` | 12 Byte, uint32 = Anzahl der `ebike_log`-Dateien (2482). |
 | `System/map/tracks/<hash>/` | Nur eine leere `thumbnail.jpg.tmp`. |
 
@@ -107,6 +108,9 @@ Gefundene `event_id`:
 | `ass_mode_para` | Beim Wechsel **in** einen Modus (und beim Ausschalten): Name und Parameter des neuen Modus (max. Leistung W, max. Drehmoment Nm, Koeffizienten), `duration` = km seit dem letzten Eintrag. Leerer Name mit lauter 0 = Boost. Leerer Name mit `max_power` 3564–3827 (sinkt mit dem Akkustand, wirkt wie eine Spannung) und `max_torque`/`ass_coeff` 13–14 = Wechsel in Modus 21. |
 | `assist_mode_order` | Platz der Modi in der Auswahlliste. Bis 02.11. 4 Plätze (auto 1, eco 2, trail 3, turbo 4), ab 03.11. 5 Plätze mit einem unbenannten (eco 1, auto 2/3, trail 4, turbo 5) – zeitgleich taucht Modus 21 auf. |
 | `single_power` | Distanz und Einschaltdauer der Session |
+| `device_hms` | HMS-Meldung auf dem Display (gesehen 08.12.2026): Zeile mit `type` (Meldungscode dezimal, gleicher Code wie in `hms_rec`, Zeit sekundengleich) und `level` (0–3, 0 vermutlich = behoben); Folgezeile mit `number` (laufende Nr. der Anzeige) und `click` (1 = angetippt/quittiert, vermutet) |
+| `eb_cilck` | (Schreibweise des Herstellers) Tipps in der Navigation: `ele_id` = `navigation`, `action_type` z. B. `start_nav`, `map_locate`, `nav_map_all`, `map_back`, `screen_name` `nav_preview` / `nav_main`. Gesehen ab 16.12.2026 |
+| `eb_exprouse` | Ablauf einer Navigation: `exprouse_type` `starting_nav` → `gnss_sear` (GPS-Suche, mit `status` = `success` und `duration` in ms) → `endpoint_nav` (Ziel erreicht, vermutet); `book_distance` = geplante Strecke in m, `book_time` = geplante Zeit in s, `book_reverse` = `positive` (Route nicht umgedreht, vermutet) |
 | `wireless_controller_usage` / `_customize` | Tastendrücke an der Fernbedienung, Belegung |
 
 Zuordnung zu einzelnen Fahrten: über Zeitstempel bzw. Distanz (`single_ride.distance` = Fahrtdistanz).

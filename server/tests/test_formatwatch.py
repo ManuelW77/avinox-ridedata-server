@@ -55,6 +55,17 @@ def test_buried():
         ("buried_event", "battery_xyz"), ("buried_key", "rider_cadence.extra_key")}
 
 
+def test_buried_new_events_known():
+    now = "2026-12-16-21:42:38"
+    rows = [
+        {"event_id": "device_hms", "time_now": now, "type": "1234", "level": "0", "number": "1", "click": "1"},
+        {"event_id": "eb_cilck", "time_now": now, "ele_id": "navigation", "action_type": "start_nav", "screen_name": "nav_preview"},
+        {"event_id": "eb_exprouse", "time_now": now, "exprouse_type": "gnss_sear", "status": "success", "duration": "900",
+         "book_distance": "5000", "book_time": "1200", "book_reverse": "positive", "ele_id": "navigation"},
+    ]
+    assert formatwatch.check("buried", BURIED_PATH, buried_bytes(*rows)) == []
+
+
 def test_hms():
     assert formatwatch.check("hms", HMS_PATH, hms_bytes(0xABAB)) == []
     f = formatwatch.check("hms", HMS_PATH, hms_bytes(0xABAB, 1234))
