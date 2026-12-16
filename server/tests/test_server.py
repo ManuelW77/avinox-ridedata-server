@@ -198,6 +198,7 @@ def test_pages(client, settings):
         assert r.status_code == 200, url
         assert "text/html" in r.headers["content-type"]
     page = client.get(f"/rides/{pk}").text
+    assert 'class="eb-track"' in page and "Wh</span>" in page
     assert "Leistung nach Steigung" in page and "Tempo nach Steigung" in page
 
     assert 'data-key="hr"' in page
