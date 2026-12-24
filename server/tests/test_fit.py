@@ -69,3 +69,14 @@ def test_fit_calories_start_at_zero_per_ride():
     records = by_name(read(to_fit(r)), "record")
     assert [rec.get_value("calories") for rec in records] == [0, 10, 20]
     assert summarize(r).calories_kcal == pytest.approx(20.0)
+
+
+def test_fit_avg_cadence_ignores_coasting():
+    samples = [{**gps_sample(t, 5 * t), 9: 8000 if t < 5 else 0, 13: 20000 if t < 5 else 0} for t in range(10)]
+    frames = read(to_fit(parse_ride(ride(samples, start=T0, end=T0 + 10))))
+    for name in ("session", "lap"):
+        msg = by_name(frames, name)[0]
+        assert msg.get_value("avg_cadence") == 80 and msg.get_value("avg_power") == 100
+    coast = [{**gps_sample(t, 5 * t), 9: 0} for t in range(5)]
+    frames = read(to_fit(parse_ride(ride(coast, start=T0, end=T0 + 5))))
+    assert by_name(frames, "session")[0].get_value("avg_cadence", fallback=None) is None

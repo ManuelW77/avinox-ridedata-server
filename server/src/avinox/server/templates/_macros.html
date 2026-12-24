@@ -65,8 +65,8 @@
   <div class="bar">
     <span class="label" title="{{ key }}">{{ labels[key] if labels and key in labels else key }}</span>
     <span class="track-pair">
-      <span class="track"><span class="fill {{ cls_a }}" style="width: {{ (100 * (r[key_a] or 0) / peak) if peak else 0 }}%"></span></span>
-      <span class="track"><span class="fill {{ cls_b }}" style="width: {{ (100 * (r[key_b] or 0) / peak) if peak else 0 }}%"></span></span>
+      <span class="track">{% if r[key_a] is not none %}<span class="fill {{ cls_a }}" style="width: {{ (100 * (r[key_a] or 0) / peak) if peak else 0 }}%"></span>{% endif %}</span>
+      <span class="track">{% if r[key_b] is not none %}<span class="fill {{ cls_b }}" style="width: {{ (100 * (r[key_b] or 0) / peak) if peak else 0 }}%"></span>{% endif %}</span>
     </span>
     <span class="val">{{ r[key_a] | num(0) }} / {{ r[key_b] | num(0) }} {{ unit }}</span>
   </div>

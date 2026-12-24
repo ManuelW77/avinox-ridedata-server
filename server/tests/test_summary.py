@@ -28,7 +28,7 @@ def test_app_values_come_from_header():
     assert s.avg_speed_kmh == pytest.approx(6.3) and s.max_speed_kmh == pytest.approx(50.6)
     assert s.header_avg_rider_power_w == 29 and s.avg_rider_torque_nm == 8 and s.max_rider_torque_nm == 155
     assert s.header_avg_motor_power_w == 46 and s.avg_total_power_w == 75
-    assert s.avg_cadence_rpm == pytest.approx(13.7) and s.max_cadence_rpm == pytest.approx(156.9)
+    assert s.avg_cadence_rpm is None and s.max_cadence_rpm == pytest.approx(156.9)
     assert s.calories_kcal == pytest.approx(305.244)
 
 
@@ -95,3 +95,19 @@ def test_calories_counter_starts_at_zero():
 def test_calories_counter_reset_and_fallback():
     assert summarize(_cal_ride([300.0, 10.0, 25.0], stats=STATS)).calories_kcal == pytest.approx(25.0)
     assert summarize(_cal_ride([None, None], stats=STATS)).calories_kcal == pytest.approx(305.244)
+
+
+def test_cadence_counts_only_pedaling_time():
+    samples = [sample(0, speed=18, cadence=60, rider=100), sample(1, speed=18, cadence=80, rider=200)]
+    samples += [sample(2, speed=18), sample(3, speed=18), sample(4, cadence=90, rider=50), sample(5)]  # Rollen, Stand
+    s = summarize(parse_ride(ride(samples, stats=STATS)))
+    assert s.avg_cadence_rpm == 70 and s.cadence_time_s == 2
+    assert s.pedaling_time_s == 2 and s.avg_pedaling_power_w == 150 and s.avg_rider_power_w == 75
+
+
+def test_cadence_without_pedaling_and_without_samples():
+    s = summarize(parse_ride(ride([sample(0, speed=18), sample(1, speed=18)], stats=STATS)))
+    assert s.avg_cadence_rpm is None and s.cadence_time_s == 0 and s.pedaling_time_s == 0
+    empty = summarize(parse_ride(ride([], stats=STATS)))
+    assert empty.avg_cadence_rpm == pytest.approx(13.7) and empty.cadence_time_s == 0
+    assert summarize(parse_ride(ride([]))).avg_cadence_rpm is None
