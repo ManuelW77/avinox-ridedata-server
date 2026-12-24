@@ -155,9 +155,13 @@ def _by_gradient(samples: list[Sample], moving_w: list[int]) -> dict:
         if not items:
             continue
         sec = sum(w for _, w in items)
+        ped = [(x, w) for x, w in items if x.rider_power_w > 0]
+        pt = sum(w for _, w in ped)
         out[_label(GRADIENT_BINS, i)] = {
             "seconds": sec,
             "avg_rider_power_w": round(sum(x.rider_power_w * w for x, w in items) / sec),
+            "avg_pedaling_power_w": round(sum(x.rider_power_w * w for x, w in ped) / pt) if pt else None,
+            "pedaling_seconds": pt,
             "avg_motor_power_w": round(sum(x.motor_power_w * w for x, w in items) / sec),
             "avg_speed_kmh": round(sum(x.speed_kmh * w for x, w in items) / sec, 1),
         }
@@ -240,6 +244,7 @@ def _per_level(samples: list[Sample], dts: list[int], key) -> dict:
             "avg_motor_assist_power_w": round(sum(s.motor_power_w * dt for s, dt in ast) / at) if at else None,
             "avg_rider_power_w": round(sum(s.rider_power_w * dt for s, dt in moving) / mt) if mt else None,
             "avg_pedaling_power_w": round(sum(s.rider_power_w * dt for s, dt in ped) / pt) if pt else None,
+            "pedaling_seconds": pt,
             "avg_cadence_rpm": round(sum(s.cadence_rpm * dt for s, dt in cad) / ct) if ct else None,
             "cadence_seconds": ct,
             "high_motor_seconds": sum(dt for s, dt in moving if s.motor_power_w >= HIGH_MOTOR_W),

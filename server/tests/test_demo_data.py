@@ -24,3 +24,14 @@ def test_demo_ride_parses_cleanly(path):
     assert abs(odo - ride.header.distance_m) <= 10
     summary = summarize(ride)
     assert 0 < summary.moving_time_s <= summary.duration_s
+
+
+@pytest.mark.parametrize("name, minutes, rpm, avg_w, pedaling_w", [("1003", 76, 56.7, 74, 106), ("1008", 127, 51.2, 97, 135)])
+def test_demo_pedaling_values(name, minutes, rpm, avg_w, pedaling_w):
+    # IDs kommen in mehreren Ordnern vor, die Dauer entscheidet
+    summaries = [summarize(parse_file(p)) for p in FILES if p.stem == f"ride_rec_{name}"]
+    matches = [s for s in summaries if round(s.duration_s / 60) == minutes]
+    if not matches:
+        pytest.skip("Fahrt nicht in _demo-data")
+    for s in matches:
+        assert (s.avg_cadence_rpm, s.avg_rider_power_w, s.avg_pedaling_power_w) == (rpm, avg_w, pedaling_w)

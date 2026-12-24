@@ -71,7 +71,7 @@
     ["moving_time_s", tr("kpi.moving"), (v) => hm(v) + "<small>h</small>", "", true],
     ["ascent_m", tr("kpi.ascent"), (v) => fmt(v, 0) + "<small>m</small>", "", true],
     ["rider_wh", tr("kpi.rider"), (v) => fmt(v, 0) + "<small>Wh</small>", "rider", true],
-    ["avg_rider_power_w", tr("kpi.avg_rider"), (v) => fmt(v, 0) + "<small>W</small>", "rider", true],
+    ["avg_pedaling_power_w", tr("kpi.avg_rider"), (v) => fmt(v, 0) + "<small>W</small>", "rider", true],
     ["motor_wh", tr("kpi.motor_wh"), (v) => fmt(v, 0) + "<small>Wh</small>", "motor", false],
     ["motor_share_pct", tr("kpi.share"), (v) => fmt(v, 0) + "<small>%</small>", "motor", false],
     ["battery_used_pct", tr("kpi.battery"), (v) => fmt(v, 0) + "<small>%</small>", "", false],
@@ -244,8 +244,10 @@
     const entries = Object.entries(data || {});
     const peak = entries.reduce((a, [, r]) => Math.max(a, r[keyA] || 0, r[keyB] || 0), 0);
     const w = (v) => (peak ? 100 * (v || 0) / peak : 0);
+    // ohne Wert (z. B. nie getreten) kein Balken
+    const track = (cls, v) => `<span class="track">${v == null ? "" : `<span class="fill ${cls}" style="width: ${w(v)}%"></span>`}</span>`;
     const rows = entries.map(([k, r]) =>
-      `<div class="bar"><span class="label" title="${esc(k)}">${esc((labels && labels[k]) || k)}</span><span class="track-pair"><span class="track"><span class="fill ${clsA}" style="width: ${w(r[keyA])}%"></span></span><span class="track"><span class="fill ${clsB}" style="width: ${w(r[keyB])}%"></span></span></span><span class="val">${fmt(r[keyA], 0)} / ${fmt(r[keyB], 0)} ${esc(unit)}</span></div>`).join("");
+      `<div class="bar"><span class="label" title="${esc(k)}">${esc((labels && labels[k]) || k)}</span><span class="track-pair">${track(clsA, r[keyA])}${track(clsB, r[keyB])}</span><span class="val">${fmt(r[keyA], 0)} / ${fmt(r[keyB], 0)} ${esc(unit)}</span></div>`).join("");
     return `<div class="bars pair">${rows}${peak ? "" : '<p class="muted small">' + esc(tr("mix.no_data")) + "</p>"}</div>`;
   }
 
@@ -257,7 +259,7 @@
     section.hidden = false;
     const a = m.assist || {}, g = m.gears || {}, d = m.distributions || {};
     const modeRows = Object.entries(a.per_mode || {}).map(([name, x]) =>
-      `<tr${(x.distance_m || 0) < 500 ? ' class="muted"' : ""}><td>${esc(name)}</td><td class="n">${fmt((x.distance_m || 0) / 1000, 1)} km</td><td class="n">${fmt(x.avg_moving_speed_kmh, 1)}</td><td class="n">${fmt(x.avg_motor_power_w, 0)} W</td><td class="n">${fmt(x.avg_rider_power_w, 0)} W</td></tr>`).join("");
+      `<tr${(x.distance_m || 0) < 500 ? ' class="muted"' : ""}><td>${esc(name)}</td><td class="n">${fmt((x.distance_m || 0) / 1000, 1)} km</td><td class="n">${fmt(x.avg_moving_speed_kmh, 1)}</td><td class="n">${fmt(x.avg_motor_power_w, 0)} W</td><td class="n">${fmt(x.avg_pedaling_power_w, 0)} W</td></tr>`).join("");
     const card = (title, sub, data, cls, dropZero, labels) =>
       `<section class="card"><h2>${esc(title)}${sub ? ` <span class="muted small">${esc(sub)}</span>` : ""}</h2>${barsHtml(data, cls, dropZero, labels)}</section>`;
     // Steigungsbereiche lesbar: ↓ bergab, ↑ bergauf
@@ -274,7 +276,7 @@
     Object.entries(bg).forEach(([k, r]) => { spdGrad[k] = r.avg_speed_kmh; });
     const hillCards = [
       card(tr("mix.d.gradient"), tr("mix.d.grad_hint"), d.gradient_s, "", false, gradLabels),
-      `<section class="card"><h2>${esc(tr("mix.d.power_grad"))} <span class="muted small">${esc(tr("mix.d.power_grad_sub"))}</span></h2>${barsPairHtml(bg, "avg_rider_power_w", "avg_motor_power_w", "rider", "motor", "W", gradLabels)}<p class="muted small" style="margin-top:0.4rem"><span style="color:var(--rider)">&#9632;</span> ${esc(tr("mix.d.legend_rider"))} &nbsp; <span style="color:var(--motor)">&#9632;</span> ${esc(tr("mix.d.legend_motor"))}</p></section>`,
+      `<section class="card"><h2>${esc(tr("mix.d.power_grad"))} <span class="muted small">${esc(tr("mix.d.power_grad_sub"))}</span></h2>${barsPairHtml(bg, "avg_pedaling_power_w", "avg_motor_power_w", "rider", "motor", "W", gradLabels)}<p class="muted small" style="margin-top:0.4rem"><span style="color:var(--rider)">&#9632;</span> ${esc(tr("mix.d.legend_rider"))} &nbsp; <span style="color:var(--motor)">&#9632;</span> ${esc(tr("mix.d.legend_motor"))}</p></section>`,
       `<section class="card"><h2>${esc(tr("mix.d.speed_grad"))} <span class="muted small">${esc(tr("mix.d.speed_grad_sub"))}</span></h2>${barsHtml(spdGrad, "", false, gradLabels, "km/h", 1)}</section>`,
     ];
     const cadGear = g.avg_cadence_per_gear || {};

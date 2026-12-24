@@ -47,8 +47,8 @@
   <div class="gcol">
   <h3 class="group-title g-rider t-rider">{{ t('ride.grp.rider') }}</h3>
   <div class="figures">
-    {{ figure(s.avg_rider_power_w, t('ride.f.avg_rider'), 'W', 0, 'rider') }}
     {{ figure(s.avg_pedaling_power_w, t('ride.f.avg_pedaling'), 'W', 0, 'rider') }}
+    {{ figure(s.avg_rider_power_w, t('ride.f.avg_rider'), 'W', 0, 'rider') }}
     {{ figure(s.max_rider_power_w, t('ride.f.max_rider'), 'W', 0, 'rider') }}
     {{ figure(s.avg_cadence_rpm, t('ride.f.cadence'), t('ride.f.cadence_unit')) }}
     {{ figure(s.max_rider_torque_nm, t('ride.f.torque'), 'Nm', 0, 'rider') }}
@@ -137,7 +137,7 @@
     <table class="plain" style="margin-top:0.9rem">
       <tr><th>{{ t('ride.th.mode') }}</th><th class="n">{{ t('ride.th.distance') }}</th><th class="n">{{ t('ride.th.avg_kmh') }}</th><th class="n">{{ t('ride.th.avg_motor') }}</th><th class="n">{{ t('ride.th.avg_rider') }}</th></tr>
       {% for name, m in a.assist.per_mode.items() %}
-      <tr{% if m.distance_m < 500 %} class="muted"{% endif %}><td>{{ name }}</td><td class="n">{{ (m.distance_m / 1000) | num(1) }} km</td><td class="n">{{ m.avg_moving_speed_kmh | num(1) }}</td><td class="n">{{ m.avg_motor_power_w | num }} W</td><td class="n">{{ m.avg_rider_power_w | num }} W</td></tr>
+      <tr{% if m.distance_m < 500 %} class="muted"{% endif %}><td>{{ name }}</td><td class="n">{{ (m.distance_m / 1000) | num(1) }} km</td><td class="n">{{ m.avg_moving_speed_kmh | num(1) }}</td><td class="n">{{ m.avg_motor_power_w | num }} W</td><td class="n">{{ m.avg_pedaling_power_w | num }} W</td></tr>
       {% endfor %}
     </table>
     {% if a.assist.seconds_per_mode.keys() | select('match', 'eigen_') | list %}<p class="muted small" style="margin-top:0.6rem">{{ t('ride.custom_modes_html') | trim }}</p>{% endif %}
@@ -181,7 +181,7 @@
 <div class="grid join cols-3">
   {% set grad_labels = {'<-10': '↓ >10 %', '-10–-6': '↓ 6–10 %', '-6–-3': '↓ 3–6 %', '-3–-1': '↓ 1–3 %', '-1–1': t('ride.d.flat'), '1–3': '↑ 1–3 %', '3–6': '↑ 3–6 %', '6–10': '↑ 6–10 %', '≥10': '↑ >10 %'} %}
   <section class="card"><h2>{{ t('ride.d.gradient') }} <span class="muted small">{{ t('ride.while_moving') }}</span></h2>{{ bars(a.distributions.gradient_s, '', 's', 0, grad_labels) }}</section>
-  <section class="card"><h2>{{ t('ride.d.power_grad') }} <span class="muted small">{{ t('ride.d.power_grad_sub') }}</span></h2>{{ bars_pair(a.by_gradient or {}, 'avg_rider_power_w', 'avg_motor_power_w', 'rider', 'motor', 'W', grad_labels) }}
+  <section class="card"><h2>{{ t('ride.d.power_grad') }} <span class="muted small">{{ t('ride.d.power_grad_sub') }}</span></h2>{{ bars_pair(a.by_gradient or {}, 'avg_pedaling_power_w', 'avg_motor_power_w', 'rider', 'motor', 'W', grad_labels) }}
     <p class="muted small" style="margin-top:0.4rem"><span style="color:var(--rider)">&#9632;</span> {{ t('ride.d.legend_rider') }} &nbsp; <span style="color:var(--motor)">&#9632;</span> {{ t('ride.d.legend_motor') }}</p></section>
   {% set spd_grad = {} %}{% for k, r in (a.by_gradient or {}).items() %}{% set _ = spd_grad.update({k: r.avg_speed_kmh}) %}{% endfor %}
   <section class="card"><h2>{{ t('ride.d.speed_grad') }} <span class="muted small">{{ t('ride.d.speed_grad_sub') }}</span></h2>{{ bars(spd_grad, '', 'km/h', 1, grad_labels) }}</section>

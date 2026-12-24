@@ -45,6 +45,7 @@ Quelle der Feldzuordnung: Community-Reverse-Engineering, v. a. `lucad87/avinox-s
 - Offset 161–236: **Kennzahlen, die die App anzeigt** (19 × float32, geprüft an Fahrt vom 05.11.2026 gegen App; Gesamt = Fahrer + Motor geht in allen 12 Fahrten exakt auf):
   Ø / max Steigung % · Ø / max Tempo km/h · Gesamt Ø / max Leistung W · Gesamt Ø / max Drehmoment Nm · Motor Ø / max Leistung · Motor Ø / max Drehmoment · Fahrer Ø / max Leistung · Fahrer Ø / max Drehmoment · Ø / max Trittfrequenz · Kalorien × 1000
   Die Durchschnitte rechnet das Display selbst; sie lassen sich aus den Samples nicht nachbilden (Ø Tempo 6,3 km/h, Distanz/Dauer ergäbe 8,6). Die App schneidet Nachkommastellen ab (13,77 → 13 U/min), Steigung zeigt sie in Grad.
+  Die Ø-Trittfrequenz im Header zählt Rollen und Stand mit; wir rechnen sie deshalb aus den Samples (nur in Bewegung mit Trittfrequenz > 0).
 - Offset 237–244: 0
 - Offset 245: Anzahl Samples (uint32) = **Dauer in der App** (Sekunden). Manchmal ein Frame mehr in der Datei.
 - Offset 249–250: vermutlich Prüfsumme

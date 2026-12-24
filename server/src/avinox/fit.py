@@ -15,7 +15,7 @@ from __future__ import annotations
 import struct
 
 from .ride_rec import Ride
-from .summary import calories_offset, ride_calories
+from .summary import calories_offset, pedaling_cadence, ride_calories
 
 FIT_EPOCH_OFFSET = 631_065_600
 _SEMICIRCLE = 2**31 / 180
@@ -176,7 +176,10 @@ def to_fit(ride: Ride, name: str | None = None) -> bytes:
         return (round(sum(values) / len(values)), round(max(values))) if values else (None, None)
 
     avg_pow, max_pow = avg_max([s.rider_power_w for s in samples])
-    avg_cad, max_cad = avg_max([s.cadence_rpm for s in samples])
+    _, max_cad = avg_max([s.cadence_rpm for s in samples])
+    # Ø-Trittfrequenz nur beim Treten (wie in der Auswertung), Rollen und Stand drücken sie nicht
+    cadence = pedaling_cadence(ride)[0]
+    avg_cad = None if cadence is None else min(254, round(cadence))
     avg_hr, max_hr = avg_max([s.heart_rate_bpm for s in samples if s.heart_rate_bpm])
     stats = header.stats
     distance = header.distance_m or (samples[-1].distance_m if samples else 0)

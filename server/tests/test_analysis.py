@@ -77,8 +77,10 @@ def test_share_gradient_cadence():
     a = analyze(parse_ride(ride(samples, start=T0, end=T0 + 40)))
     bg = a["by_gradient"]
     assert bg["-1–1"]["seconds"] == 30 and bg["-1–1"]["avg_rider_power_w"] == 67
-    assert bg["3–6"] == {"seconds": 10, "avg_rider_power_w": 150, "avg_motor_power_w": 50, "avg_speed_kmh": 18.0}
+    assert bg["-1–1"]["avg_pedaling_power_w"] == 100 and bg["-1–1"]["pedaling_seconds"] == 20
+    assert bg["3–6"] == {"seconds": 10, "avg_rider_power_w": 150, "avg_pedaling_power_w": 150, "pedaling_seconds": 10, "avg_motor_power_w": 50, "avg_speed_kmh": 18.0}
     assert a["gears"]["per_gear"]["5"]["avg_cadence_rpm"] == 73
+    assert a["gears"]["per_gear"]["5"]["pedaling_seconds"] == 30
     json.dumps(a)
 
 
@@ -133,3 +135,9 @@ def test_load_hints_ignore_short_gears():
     a = analyze(parse_ride(ride(samples, start=T0, end=T0 + t0 + 2)))
     assert a["gears"]["starts_per_gear"]["6"] == 3
     assert a["gears"]["load_hints"] == {"grinding": [4], "heavy_starts": []}
+
+
+def test_gradient_bin_without_pedaling():
+    a = analyze(parse_ride(ride([{**s(t, rider=0, motor=100), 40: 500} for t in range(5)])))
+    (b,) = a["by_gradient"].values()
+    assert b["avg_pedaling_power_w"] is None and b["pedaling_seconds"] == 0 and b["avg_rider_power_w"] == 0

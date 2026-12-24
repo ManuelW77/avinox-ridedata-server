@@ -26,7 +26,7 @@ from . import dashboard
 
 log = logging.getLogger("avinox.ai")
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 TIMEOUT_S = 90
 TEMPERATURE = 0.4
 MIN_KM = 1.0
@@ -291,6 +291,7 @@ _SYSTEM = {
         "viel Zeit in schweren Gängen bei niedriger Trittfrequenz -> früher in leichtere Gänge schalten und 70 bis 90 U/min anpeilen; "
         "kaum Schaltvorgänge -> die Schaltung öfter nutzen; hoher Motoranteil im flachen Gelände -> eine kleinere Unterstützungsstufe "
         "spart Akku; Puls lange sehr hoch -> Intensität dosieren. Ein höherer Gang bedeutet einen schwereren Gang. "
+        "Die Werte zur eigenen Leistung und Trittfrequenz zählen nur die Zeit, in der getreten wurde (ohne Rollen und Stand). "
         "Antworte ausschließlich mit einem JSON-Objekt mit genau diesen Schlüsseln: {keys}."
     ),
     "en": (
@@ -303,6 +304,7 @@ _SYSTEM = {
         "lots of time in hard gears at low cadence -> shift to easier gears earlier and aim for 70 to 90 rpm; "
         "hardly any gear changes -> use the gearbox more; high motor share on flat terrain -> a lower assist level saves battery; "
         "heart rate very high for long -> pace the effort. A higher gear number means a harder gear. "
+        "The rider's own power and cadence figures count only the time spent pedalling (no coasting, no standing still). "
         "Reply with a JSON object only, with exactly these keys: {keys}."
     ),
 }
@@ -417,7 +419,7 @@ def _ride_metrics(summary: dict, gears: dict, energy: dict, battery: dict, ascen
         "ascent_m": _r(ascent if ascent is not None else summary.get("ascent_m")),
         "avg_speed_kmh": _r(summary.get("avg_speed_kmh"), 1),
         "max_speed_kmh": _r(summary.get("max_speed_kmh"), 1),
-        "rider_power_avg_w": _r(summary.get("avg_rider_power_w")),
+        "rider_power_avg_w": _r(summary.get("avg_pedaling_power_w")),
         "motor_power_avg_w": _r(summary.get("avg_motor_power_w")),
         "motor_share_pct": _r((energy or {}).get("motor_share_pct")),
         "cadence_avg_rpm": _r(summary.get("avg_cadence_rpm")),
@@ -480,7 +482,7 @@ def ride_facts(store, ride_pk: int) -> dict | None:
         "gears": gear_stats(a.get("gears") or {}, km, max_gear),
         "low_cadence_while_pedaling_pct": low_cadence_pct(a.get("series")),
         "by_gradient": [
-            {"gradient_pct": label, "minutes": _min(g.get("seconds")), "rider_power_w": g.get("avg_rider_power_w"),
+            {"gradient_pct": label, "minutes": _min(g.get("seconds")), "rider_power_w": g.get("avg_pedaling_power_w"),
              "motor_power_w": g.get("avg_motor_power_w"), "speed_kmh": g.get("avg_speed_kmh")}
             for label, g in (a.get("by_gradient") or {}).items()
         ],
@@ -508,11 +510,11 @@ def _compact_mix(mix: dict) -> dict:
         "minutes_per_assist_mode": {k: _min(v) for k, v in (assist.get("seconds_per_mode") or {}).items() if v},
         "assist_mode_changes": assist.get("changes"),
         "per_assist_mode": {k: {"avg_speed_kmh": v.get("avg_moving_speed_kmh"), "motor_power_w": v.get("avg_motor_power_w"),
-                                "rider_power_w": v.get("avg_rider_power_w")} for k, v in (assist.get("per_mode") or {}).items()},
+                                "rider_power_w": v.get("avg_pedaling_power_w")} for k, v in (assist.get("per_mode") or {}).items()},
         "minutes_per_gear": {k: _min(v) for k, v in (gears.get("seconds_per_gear") or {}).items() if v},
         "gear_changes": gears.get("changes"),
         "avg_cadence_rpm_per_gear": gears.get("avg_cadence_per_gear"),
-        "by_gradient": [{"gradient_pct": k, "minutes": _min(v.get("seconds")), "rider_power_w": v.get("avg_rider_power_w"),
+        "by_gradient": [{"gradient_pct": k, "minutes": _min(v.get("seconds")), "rider_power_w": v.get("avg_pedaling_power_w"),
                          "motor_power_w": v.get("avg_motor_power_w"), "speed_kmh": v.get("avg_speed_kmh")}
                         for k, v in (mix.get("by_gradient") or {}).items()],
         "time_distributions_pct": {k: _pct_of(v, sum(v.values())) for k, v in (mix.get("distributions") or {}).items() if v},
@@ -527,7 +529,7 @@ def period_facts(dash: dict) -> dict | None:
 
     def sums(d: dict) -> dict:
         keys = ("rides", "distance_km", "moving_time_s", "ascent_m", "rider_wh", "motor_wh", "motor_share_pct", "calories_kcal",
-                "battery_used_pct", "avg_rider_power_w")
+                "battery_used_pct", "avg_pedaling_power_w")
         return {k: d.get(k) for k in keys}
 
     facts = {
@@ -536,7 +538,8 @@ def period_facts(dash: dict) -> dict | None:
         "current": sums(cur),
         "previous": sums(dash.get("previous") or {}) if (dash.get("previous") or {}).get("rides") else None,
         "previous_is_partial": dash.get("compare_partial") or None,
-        "comparison_pct": {k: v.get("delta_pct") for k, v in (dash.get("comparison") or {}).items() if v.get("delta_pct") is not None},
+        "comparison_pct": {k: v.get("delta_pct") for k, v in (dash.get("comparison") or {}).items()
+                           if v.get("delta_pct") is not None and k != "avg_rider_power_w"},
         "totals_all_time": sums(dash.get("total") or {}),
         "distribution": _compact_mix(dash.get("mix") or {}),
         "bests": [{"key": h.get("key"), "value": h.get("value"), "unit": h.get("unit"), "when": h.get("when_text")}
