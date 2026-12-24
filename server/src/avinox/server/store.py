@@ -35,7 +35,7 @@ from .db import Database
 
 log = logging.getLogger("avinox.store")
 
-PARSER_VERSION = 7
+PARSER_VERSION = 8
 """Erhöhen, wenn sich Parser oder Auswertung ändern – dann wird alles neu berechnet."""
 
 _SEG = r"[A-Za-z0-9_-]{1,64}"
@@ -504,6 +504,7 @@ class Store:
             "r.avg_speed_kmh, r.max_speed_kmh, r.avg_rider_power_w, r.avg_motor_power_w, r.avg_cadence_rpm, r.calories_kcal, "
             "r.battery_start_pct, r.battery_end_pct, r.has_gps, r.has_device_stats, r.warnings, r.updated_at, "
             "json_extract(r.analysis_json, '$.summary.elapsed_s') AS elapsed_s, "
+            "json_extract(r.analysis_json, '$.summary.avg_pedaling_power_w') AS avg_pedaling_power_w, "
             "(SELECT json_array_length(g.member_paths_json) FROM ride_merges g WHERE g.group_path = r.path) AS merged_count, "
             "m.custom_name, m.places_json FROM rides r LEFT JOIN ride_meta m ON m.path = r.path "
             "ORDER BY r.start_utc IS NULL, r.start_utc DESC, r.path DESC"

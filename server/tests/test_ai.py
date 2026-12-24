@@ -156,6 +156,7 @@ def test_period_facts_privacy_and_none(store):
     dash = store.dashboard("all", 0, lang="de")
     f = ai.period_facts(dash)
     assert f["current"]["rides"] == 1 and f["distribution"]["minutes_per_gear"] and f["bests"]
+    assert "avg_pedaling_power_w" in f["current"] and not {"avg_rider_power_w"} & set(keys_deep(f))
     assert not set(keys_deep(f)) & ai.BLOCKED_KEYS
     assert "geheimer" not in json.dumps(f, ensure_ascii=False).lower()
     assert ai.period_facts(store.dashboard("week", 0, lang="de", today=__import__("datetime").date(2020, 1, 1))) is None

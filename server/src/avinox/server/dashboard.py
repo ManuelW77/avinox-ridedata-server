@@ -27,6 +27,8 @@ MIN_KM_SELF = 2.0
 """„Am meisten selbst getreten“ erst ab dieser Strecke – sonst gewinnt jede Rollerei."""
 MIN_BATTERY_PCT = 5
 """„Sparsamste Fahrt“ nur bei mindestens so viel Akkuverbrauch (sonst rundungsgetrieben)."""
+MIN_PEDALING_S_BEST = 300
+"""„Höchste Ø-Leistung“ erst ab so viel Tretzeit – sonst gewinnt ein kurzer Antritt."""
 
 WEEKDAYS = i18n.WEEKDAYS["de"]
 MONTHS = i18n.MONTHS["de"]
@@ -41,6 +43,8 @@ SELECT id, ride_id, start_utc, distance_m, duration_s, moving_time_s, ascent_m, 
        json_extract(analysis_json, '$.energy.motor_share_pct') AS motor_share_pct,
        json_extract(analysis_json, '$.battery.used_pct') AS battery_used_pct,
        json_extract(analysis_json, '$.battery.km_per_pct') AS km_per_pct,
+       json_extract(analysis_json, '$.summary.avg_pedaling_power_w') AS avg_pedaling_power_w,
+       json_extract(analysis_json, '$.summary.pedaling_time_s') AS pedaling_time_s,
        json_extract(analysis_json, '$.summary.max_rider_power_w') AS max_rider_power_w,
        json_extract(analysis_json, '$.summary.max_motor_power_w') AS max_motor_power_w,
        json_extract(analysis_json, '$.best_efforts.rider_power_w."300s"') AS best_5min_w,
@@ -154,7 +158,8 @@ def period_end(start: date, period: str) -> date:
 
 def _empty() -> dict:
     return {"rides": 0, "distance_km": 0.0, "moving_time_s": 0, "ascent_m": 0.0, "rider_kj": 0.0, "motor_kj": 0.0,
-            "motor_wh": 0.0, "calories_kcal": 0.0, "battery_used_pct": 0, "_power_time": 0.0, "_power_s": 0}
+            "motor_wh": 0.0, "calories_kcal": 0.0, "battery_used_pct": 0, "_power_time": 0.0, "_power_s": 0,
+            "_ped_time": 0.0, "_ped_s": 0}
 
 
 def _add(acc: dict, r: dict) -> None:
@@ -170,6 +175,9 @@ def _add(acc: dict, r: dict) -> None:
     if r["avg_rider_power_w"] is not None and r["moving_time_s"]:
         acc["_power_time"] += r["avg_rider_power_w"] * r["moving_time_s"]
         acc["_power_s"] += r["moving_time_s"]
+    if r.get("avg_pedaling_power_w") is not None and r.get("pedaling_time_s"):
+        acc["_ped_time"] += r["avg_pedaling_power_w"] * r["pedaling_time_s"]
+        acc["_ped_s"] += r["pedaling_time_s"]
 
 
 def _finish(acc: dict) -> dict:
@@ -187,11 +195,13 @@ def _finish(acc: dict) -> dict:
         "calories_kcal": round(acc["calories_kcal"]),
         "battery_used_pct": acc["battery_used_pct"],
         "avg_rider_power_w": round(acc["_power_time"] / acc["_power_s"]) if acc["_power_s"] else None,
+        "avg_pedaling_power_w": round(acc["_ped_time"] / acc["_ped_s"]) if acc["_ped_s"] else None,
     }
 
 
 COMPARE_KEYS = ("rides", "distance_km", "moving_time_s", "ascent_m", "rider_kj", "rider_wh", "motor_wh", "motor_share_pct",
-                "calories_kcal", "battery_used_pct", "avg_rider_power_w")
+                "calories_kcal", "battery_used_pct", "avg_rider_power_w",
+                "avg_pedaling_power_w")
 
 
 def compare(cur: dict, prev: dict) -> dict:
@@ -215,7 +225,7 @@ def _when(r: dict, lang: str = "de") -> str:
 RIDE_BESTS = [
     # key, Gruppe, Feld, Einheit, Stellen, max/min, Mindest-km (Titel und Satz: ``best.<key>.title``/``.s`` in i18n)
     ("rider_kj", "rider", "rider_kj", "kJ", 0, max, MIN_KM_BEST),
-    ("avg_rider_power", "rider", "avg_rider_power_w", "W", 0, max, MIN_KM_BEST),
+    ("avg_rider_power", "rider", "avg_pedaling_power_w", "W", 0, max, MIN_KM_BEST),
     ("best_5min", "rider", "best_5min_w", "W", 0, max, MIN_KM_BEST),
     ("best_20min", "rider", "best_20min_w", "W", 0, max, MIN_KM_BEST),
     ("max_rider_power", "rider", "max_rider_power_w", "W", 0, max, MIN_KM_BEST),
@@ -244,7 +254,9 @@ def _texts(value: float, unit: str, digits: int, lang: str) -> tuple[str, str | 
 def ride_bests(rows: list[dict], lang: str = "de") -> list[dict]:
     out = []
     for key, group, field, unit, digits, pick, min_km in RIDE_BESTS:
-        cands = [r for r in rows if r[field] is not None and r["distance_km"] >= min_km]
+        cands = [r for r in rows if r.get(field) is not None and r["distance_km"] >= min_km]
+        if field == "avg_pedaling_power_w":
+            cands = [r for r in cands if (r.get("pedaling_time_s") or 0) >= MIN_PEDALING_S_BEST]
         if field == "km_per_pct":
             cands = [r for r in cands if (r["battery_used_pct"] or 0) >= MIN_BATTERY_PCT]
         if pick is max:
@@ -352,7 +364,8 @@ def mix(rows: list[dict]) -> dict:
     """Verteilungen (Modi, Gänge, Leistung, …) über mehrere Fahrten aufsummiert.
 
     Fehlende Felder älterer Auswertungen zählen als leer. Mittelwerte je Modus sind
-    zeitgewichtet (Tempo nach Bewegungszeit, Leistung nach Modus-Sekunden).
+    zeitgewichtet (Tempo, Motor- und Fahrerleistung nach Bewegungszeit,
+    ``avg_pedaling_power_w`` je Modus und Steigung nach Tretzeit ``pedaling_seconds``).
     """
     seconds_per_mode: dict[str, float] = {}
     acc: dict[str, dict] = {}
@@ -371,12 +384,13 @@ def mix(rows: list[dict]) -> dict:
             seconds_per_mode[name] = seconds_per_mode.get(name, 0) + (secs or 0)
         for name, m in (assist.get("per_mode") or {}).items():
             moving_modes[name] = moving_modes.get(name, 0) + (m.get("moving_seconds", m.get("seconds")) or 0)
-            a = acc.setdefault(name, {"seconds": 0, "moving_seconds": 0, "distance_m": 0, "spd": 0.0, "spd_t": 0, "mot": 0.0, "mot_t": 0, "rid": 0.0, "rid_t": 0})
+            a = acc.setdefault(name, {"seconds": 0, "moving_seconds": 0, "distance_m": 0, "spd": 0.0, "spd_t": 0, "mot": 0.0, "mot_t": 0, "rid": 0.0, "rid_t": 0, "ped": 0.0, "ped_t": 0})
             secs, mv = m.get("seconds") or 0, m.get("moving_seconds") or 0
             a["seconds"] += secs
             a["moving_seconds"] += mv
             a["distance_m"] += m.get("distance_m") or 0
-            for field, v, w in (("spd", m.get("avg_moving_speed_kmh"), mv), ("mot", m.get("avg_motor_power_w"), mv), ("rid", m.get("avg_rider_power_w"), mv)):
+            for field, v, w in (("spd", m.get("avg_moving_speed_kmh"), mv), ("mot", m.get("avg_motor_power_w"), mv), ("rid", m.get("avg_rider_power_w"), mv),
+                                ("ped", m.get("avg_pedaling_power_w"), m.get("pedaling_seconds") or 0)):
                 if v is not None and w:
                     a[field] += v * w
                     a[field + "_t"] += w
@@ -405,13 +419,17 @@ def mix(rows: list[dict]) -> dict:
         for gear, n in (g.get("starts_per_gear") or {}).items():
             starts[gear] = starts.get(gear, 0) + (n or 0)
         for label, x in (r.get("by_gradient") or {}).items():
-            b = grad.setdefault(label, {"seconds": 0, "rid": [0.0, 0], "mot": [0.0, 0], "spd": [0.0, 0]})
+            b = grad.setdefault(label, {"seconds": 0, "rid": [0.0, 0], "mot": [0.0, 0], "spd": [0.0, 0], "ped": [0.0, 0]})
             secs = x.get("seconds") or 0
             b["seconds"] += secs
             for f, k in (("rid", "avg_rider_power_w"), ("mot", "avg_motor_power_w"), ("spd", "avg_speed_kmh")):
                 if x.get(k) is not None and secs:
                     b[f][0] += x[k] * secs
                     b[f][1] += secs
+            pt = x.get("pedaling_seconds") or 0
+            if x.get("avg_pedaling_power_w") is not None and pt:
+                b["ped"][0] += x["avg_pedaling_power_w"] * pt
+                b["ped"][1] += pt
         gear_changes += g.get("changes") or 0
         d = r.get("dist") or {}
         for key in DIST_KEYS:
@@ -426,6 +444,7 @@ def mix(rows: list[dict]) -> dict:
             "avg_moving_speed_kmh": round(a["spd"] / a["spd_t"], 1) if a["spd_t"] else None,
             "avg_motor_power_w": round(a["mot"] / a["mot_t"]) if a["mot_t"] else None,
             "avg_rider_power_w": round(a["rid"] / a["rid_t"]) if a["rid_t"] else None,
+            "avg_pedaling_power_w": round(a["ped"] / a["ped_t"]) if a["ped_t"] else None,
         }
     by_gradient = {}
     for i in range(len(GRADIENT_BINS) + 1):
@@ -434,6 +453,7 @@ def mix(rows: list[dict]) -> dict:
             by_gradient[_label(GRADIENT_BINS, i)] = {
                 "seconds": b["seconds"],
                 "avg_rider_power_w": round(b["rid"][0] / b["rid"][1]) if b["rid"][1] else None,
+                "avg_pedaling_power_w": round(b["ped"][0] / b["ped"][1]) if b["ped"][1] else None,
                 "avg_motor_power_w": round(b["mot"][0] / b["mot"][1]) if b["mot"][1] else None,
                 "avg_speed_kmh": round(b["spd"][0] / b["spd"][1], 1) if b["spd"][1] else None,
             }

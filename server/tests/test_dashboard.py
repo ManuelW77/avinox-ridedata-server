@@ -79,6 +79,47 @@ def test_avg_power_time_weighted():
     assert dash._finish(acc)["avg_rider_power_w"] == 125
 
 
+def test_avg_pedaling_power_weighted_by_pedaling_time():
+    acc = dash._empty()
+    base = {"distance_m": 1000, "moving_time_s": 5000, "ascent_m": 0, "rider_kj": 0, "motor_kj": 0, "motor_wh": 0,
+            "calories_kcal": 0, "battery_used_pct": 0, "avg_rider_power_w": None}
+    dash._add(acc, {**base, "avg_pedaling_power_w": 100, "pedaling_time_s": 3000})
+    dash._add(acc, {**base, "avg_pedaling_power_w": 200, "pedaling_time_s": 1000})
+    dash._add(acc, {**base, "avg_pedaling_power_w": None, "pedaling_time_s": 0})
+    dash._add(acc, base)  # ältere Auswertung ohne die Felder
+    assert dash._finish(acc)["avg_pedaling_power_w"] == 125
+
+
+def test_best_avg_power_needs_pedaling_time():
+    rows = _rows(date(2026, 11, 2), date(2026, 11, 3))
+    rows[0].update(avg_pedaling_power_w=300, pedaling_time_s=299)
+    rows[1].update(avg_pedaling_power_w=150, pedaling_time_s=300)
+    (best,) = [b for b in dash.ride_bests(rows) if b["key"] == "avg_rider_power"]
+    assert best["ride"] == 2 and best["value"] == 150
+
+
+def test_mix_pedaling_power_weighted_by_pedaling_seconds():
+    a, b = _mix_ride({"eco": _mode(100, 100, 0, None, None, 50)}), _mix_ride({"eco": _mode(100, 100, 0, None, None, 90)})
+    a["assist"]["per_mode"]["eco"].update(avg_pedaling_power_w=100, pedaling_seconds=10)
+    b["assist"]["per_mode"]["eco"].update(avg_pedaling_power_w=200, pedaling_seconds=30)
+    a["by_gradient"] = {"3–6": {"seconds": 100, "avg_pedaling_power_w": 100, "pedaling_seconds": 10}}
+    b["by_gradient"] = {"3–6": {"seconds": 100, "avg_pedaling_power_w": 200, "pedaling_seconds": 30},
+                        "≥10": {"seconds": 5, "avg_pedaling_power_w": None, "pedaling_seconds": 0}}
+    m = dash.mix([a, b])
+    assert m["assist"]["per_mode"]["eco"]["avg_pedaling_power_w"] == 175
+    assert m["assist"]["per_mode"]["eco"]["avg_rider_power_w"] == 70
+    assert m["by_gradient"]["3–6"]["avg_pedaling_power_w"] == 175
+    assert m["by_gradient"]["≥10"]["avg_pedaling_power_w"] is None
+
+
+def test_ride_without_pedaling_renders(tmp_path, store):
+    pk = add(store, 1, ride_at(datetime(2026, 11, 9, 10), km=5, rider_w=0, ride_id=1))
+    client = TestClient(create_app(load_settings(tmp_path / "data")))
+    assert client.get(f"/rides/{pk}").status_code == 200
+    assert client.get("/").status_code == 200
+    assert store.list_rides()[0]["avg_pedaling_power_w"] is None
+
+
 def test_empty_db(store):
     for period in dash.PERIODS:
         d = store.dashboard(period, today=TODAY)
@@ -294,7 +335,7 @@ def test_mix_by_gradient_and_cadence_per_gear():
     m = dash.mix([a, b, c])
     bg = m["by_gradient"]
     assert list(bg) == ["-1–1", "3–6"]
-    assert bg["3–6"] == {"seconds": 400, "avg_rider_power_w": 125, "avg_motor_power_w": 175, "avg_speed_kmh": 13.0}
+    assert bg["3–6"] == {"seconds": 400, "avg_rider_power_w": 125, "avg_pedaling_power_w": None, "avg_motor_power_w": 175, "avg_speed_kmh": 13.0}
     assert bg["-1–1"]["avg_motor_power_w"] is None
     # Gang 1: (60*100 + 80*300) / 400 = 75; Gang 2: nur 35 s, aber >= 30 -> (90*20+70*15)/35 = 81
     assert m["gears"]["avg_cadence_per_gear"] == {"1": 75, "2": 81}

@@ -4,6 +4,9 @@ Hauptwerte kommen aus dem Header: Das Display rechnet sie selbst, und die
 Avinox-App zeigt genau diese Zahlen. Aus den Samples kommen nur Werte, die der
 Header nicht hat (Fahrzeit, Puls, Akku, Energie, Temperatur) sowie eigene
 Vergleichswerte (``samples_*``).
+
+Ausnahme Trittfrequenz: Der Header-Schnitt zählt Rollen und Stand mit, deshalb
+rechnen wir ihn aus den Samples (nur Zeit beim Treten).
 """
 
 from __future__ import annotations
@@ -44,7 +47,9 @@ class Summary:
     avg_rider_power_w: float | None
     """Zeitgewichtet über Samples in Bewegung, Rollen (0 W) zählt mit; None ohne Bewegungszeit."""
     avg_pedaling_power_w: float | None
-    """Zeitgewichtet über Samples in Bewegung mit Fahrerleistung > 0."""
+    """Zeitgewichtet über Samples in Bewegung mit Fahrerleistung > 0 (Hauptwert, ohne Rollen und Stand)."""
+    pedaling_time_s: int
+    """Zeit in Bewegung mit Fahrerleistung > 0."""
     header_avg_rider_power_w: float
     """Ø-Fahrerleistung laut Display-Header (zählt Standzeit mit), nur zum Vergleich."""
     max_rider_power_w: float
@@ -63,7 +68,10 @@ class Summary:
     max_total_power_w: float
     avg_total_torque_nm: float
     max_total_torque_nm: float
-    avg_cadence_rpm: float
+    avg_cadence_rpm: float | None
+    """Zeitgewichtet über Samples in Bewegung mit Trittfrequenz > 0; None, wenn nie getreten. Ohne Samples: Header-Wert."""
+    cadence_time_s: int
+    """Zeit in Bewegung mit Trittfrequenz > 0."""
     max_cadence_rpm: float
     calories_kcal: float
 
@@ -153,6 +161,21 @@ def climb(altitudes: list[float], threshold: float = CLIMB_THRESHOLD_M) -> tuple
     return up, down
 
 
+def pedaling_cadence(ride: Ride) -> tuple[float | None, int]:
+    """(Ø-Trittfrequenz beim Treten, Sekunden); auch für den FIT-Export.
+
+    Zählt Samples in Bewegung mit Trittfrequenz > 0. Nur bei Fahrten ganz ohne
+    Samples gilt der Header-Wert (falls > 0).
+    """
+    if not ride.samples:
+        header = ride.header.stats.avg_cadence_rpm
+        return (header if header > 0 else None), 0
+    pairs = [(x.cadence_rpm, dt) for x, dt in zip(ride.samples, _intervals(ride.samples))
+             if x.speed_kmh >= MOVING_MIN_KMH and x.cadence_rpm > 0 and dt > 0]
+    seconds = sum(dt for _, dt in pairs)
+    return (sum(v * dt for v, dt in pairs) / seconds if seconds else None), seconds
+
+
 def summarize(ride: Ride) -> Summary:
     s = ride.samples
     header = ride.header
@@ -168,6 +191,8 @@ def summarize(ride: Ride) -> Summary:
     avg_assist = round(sum(x.motor_power_w * dt for x, dt in assisting) / assist_time) if assist_time else None
     avg_rider = round(sum(x.rider_power_w * dt for x, dt in moving) / moving_time) if moving_time else None
     avg_pedaling = round(sum(x.rider_power_w * dt for x, dt in pedaling) / pedaling_time) if pedaling_time else None
+
+    avg_cadence, cadence_time = pedaling_cadence(ride)
 
     altitudes = [x.altitude_m for x in s if x.altitude_m is not None]
     up, down = climb(altitudes) if altitudes else (None, None)
@@ -194,6 +219,7 @@ def summarize(ride: Ride) -> Summary:
         max_speed_kmh=st.max_speed_kmh,
         avg_rider_power_w=avg_rider,
         avg_pedaling_power_w=avg_pedaling,
+        pedaling_time_s=pedaling_time,
         header_avg_rider_power_w=st.avg_rider_power_w,
         max_rider_power_w=st.max_rider_power_w,
         avg_rider_torque_nm=st.avg_rider_torque_nm,
@@ -208,7 +234,8 @@ def summarize(ride: Ride) -> Summary:
         max_total_power_w=st.max_total_power_w,
         avg_total_torque_nm=st.avg_total_torque_nm,
         max_total_torque_nm=st.max_total_torque_nm,
-        avg_cadence_rpm=st.avg_cadence_rpm,
+        avg_cadence_rpm=None if avg_cadence is None else round(avg_cadence, 1),
+        cadence_time_s=cadence_time,
         max_cadence_rpm=st.max_cadence_rpm,
         calories_kcal=ride_calories(ride),
         avg_heart_rate_bpm=_mean(hr),
