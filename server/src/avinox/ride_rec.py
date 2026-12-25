@@ -18,14 +18,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .protobuf import ProtobufError, decode_message, to_signed64
 from .duml_crc import duml_crc16
+from .protobuf import ProtobufError, decode_message, to_signed64
 
 MAGIC = 0xA5A5A5A5
 HEADER_SIZE = 251
+HEADER_CRC_OFFSET = 249  # CRC16 über alle Bytes davor
 FRAME_TYPE_SAMPLE = 0x02EB
 FRAME_HEAD = 4
-FRAME_TAIL = 2  # DJI-DUML CRC16 Prüfsumme (init=0x3692, poly=0x8408)
+FRAME_TAIL = 2  # CRC16 nur über den Protobuf-Teil, ohne Frame-Kopf
 
 # Zeitwerte unterhalb dieser Grenze sind Sekunden seit Geräte-Start, keine Unix-Zeit.
 # Das kommt bei Fahrten vor, bevor das Display zum ersten Mal die Uhrzeit hatte.
@@ -263,9 +264,16 @@ def parse_header(data: bytes) -> Header:
 
 
 def parse_ride(data: bytes) -> Ride:
-    """Liest eine komplette Fahrt. Defekte Frames werden übersprungen und in ``warnings`` vermerkt."""
+    """Liest eine komplette Fahrt. Unlesbare Frames werden übersprungen und in ``warnings`` vermerkt.
+
+    Eine falsche Prüfsumme führt nur zu einer Warnung: Das Verfahren ist nur für Formatversion 8
+    belegt, eine andere Firmware soll keine lesbaren Messpunkte kosten.
+    """
     header = parse_header(data)
     ride = Ride(header=header, samples=[])
+    if duml_crc16(data[:HEADER_CRC_OFFSET]) != struct.unpack_from("<H", data, HEADER_CRC_OFFSET)[0]:
+        ride.warnings.append("Header hat eine ungültige Prüfsumme, trotzdem gelesen")
+    bad_crc: list[int] = []
     pos = HEADER_SIZE
     size = len(data)
     while pos < size:
@@ -278,18 +286,20 @@ def parse_ride(data: bytes) -> Ride:
             ride.warnings.append(f"Frame bei Byte {pos} abgeschnitten")
             break
         if frame_type == FRAME_TYPE_SAMPLE:
-            pb_data = data[pos + FRAME_HEAD : body_end]
-            expected_crc, = struct.unpack_from("<H", data, body_end)
-            if duml_crc16(pb_data) != expected_crc:
-                ride.warnings.append(f"Frame bei Byte {pos} hat ungültige Prüfsumme (erwartet {expected_crc:04X}) - Übersprungen")
-            else:
-                try:
-                    ride.samples.append(sample_from_fields(decode_message(pb_data)))
-                except ProtobufError as exc:
-                    ride.warnings.append(f"Frame bei Byte {pos} unlesbar: {exc}")
+            body = data[pos + FRAME_HEAD : body_end]
+            if duml_crc16(body) != struct.unpack_from("<H", data, body_end)[0]:
+                bad_crc.append(pos)
+            try:
+                ride.samples.append(sample_from_fields(decode_message(body)))
+            except ProtobufError as exc:
+                ride.warnings.append(f"Frame bei Byte {pos} unlesbar: {exc}")
         else:
             ride.warnings.append(f"Unbekannter Frame-Typ 0x{frame_type:04X} bei Byte {pos}")
         pos = body_end + FRAME_TAIL
+    if bad_crc:
+        ride.warnings.append(
+            f"{len(bad_crc)} Frame(s) mit ungültiger Prüfsumme, trotzdem gelesen (erster bei Byte {bad_crc[0]})"
+        )
     if len(ride.samples) < header.sample_count:
         ride.warnings.append(f"Header nennt {header.sample_count} Samples, gelesen {len(ride.samples)}")
     return ride
