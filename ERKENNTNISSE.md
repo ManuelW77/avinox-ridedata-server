@@ -48,11 +48,11 @@ Quelle der Feldzuordnung: Community-Reverse-Engineering, v. a. `lucad87/avinox-s
   Die Ø-Trittfrequenz im Header zählt Rollen und Stand mit; wir rechnen sie deshalb aus den Samples (nur in Bewegung mit Trittfrequenz > 0).
 - Offset 237–244: 0
 - Offset 245: Anzahl Samples (uint32) = **Dauer in der App** (Sekunden). Manchmal ein Frame mehr in der Datei.
-- Offset 249–250: vermutlich Prüfsumme
+- Offset 249–250: Prüfsumme über Byte 0–248 (Verfahren siehe Frames; passt bei 12 von 12 Fahrten)
 
 **Frames ab Offset 251**
 - `uint16 typ (0x02EB) | uint16 länge | Protobuf (länge Byte) | 2 Byte Prüfsumme`
-- Prüfsumme: Verfahren offen (CRC-16/0x1021-Varianten passen nur auf einzelne Frames). Zum Lesen nicht nötig.
+- Prüfsumme: DJI-DUML-CRC-16 (Startwert `0x3692`, Polynom `0x8408` gespiegelt, little-endian, kein Final-XOR), nur über den Protobuf-Teil ohne die 4 Byte Frame-Kopf. Hinweis von stereodreieck86 (PR #13), an 26 599 von 26 599 Frames bestätigt, nur für Formatversion 8 belegt. Bei Abweichung warnt der Server und liest trotzdem.
 - Geprüft an 12 Fahrten / 26 599 Frames: alle Typ `0x02EB`, keine Restbytes, ca. 1 Sample pro Sekunde (Zeitsprünge 0–2 s, Pausen länger)
 
 **Sample-Felder (Protobuf-Feldnummer → Kanal, Skalierung)**
