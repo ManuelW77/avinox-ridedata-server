@@ -74,7 +74,7 @@ jobs:
             echo
             echo "Server-Release / server release."
             echo
-            echo "- Docker-Image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER}/avinox-ridedata-server:${VERSION}\`"
+            echo "- Docker-Image: \`${IMAGE}:${VERSION}\`"
             echo "- Die Firmware hat eigene Releases (\`fw-v*\`) / the firmware has its own releases (\`fw-v*\`)."
           } > "$RUNNER_TEMP/notes.md"
       - name: Release
