@@ -26,9 +26,9 @@ Herunterladen in voller Größe: [quer](video/avinox-erklaervideo-de-quer.mp4) �
 
 - **Deine Bilanz auf einen Blick:** Kilometer, Fahrzeit, Höhenmeter und Kalorien je Tag, Woche, Monat, Jahr oder insgesamt, mit Vergleich zum Zeitraum davor. Ein Balken zeigt, wie viel Energie du selbst getreten hast und wie viel der Motor beigesteuert hat.
 - **Bestwerte:** stärkste 5 und 20 Minuten, höchste Spitzenleistung, längste Fahrt, meiste Höhenmeter, Höchsttempo, sparsamste Fahrt (km je Prozent Akku), beste Woche.
-- **Jede Fahrt im Detail:** Karte mit der Strecke, eingefärbt nach Tempo, Fahrer- oder Motorleistung, Höhe oder Unterstützungsmodus. Dazu Verläufe für Höhe, Tempo, Leistung, Trittfrequenz, Akku und Temperatur.
+- **Jede Fahrt im Detail:** Karte mit der Strecke, eingefärbt nach Tempo, Fahrer- oder Motorleistung, Höhe oder Unterstützungsmodus. Dazu Verläufe für Höhe, Tempo, Leistung, Drehmoment, Trittfrequenz, Akku und Temperatur.
 - **Strecke in 3D:** die Fahrt als Flug über das Gelände abspielen, mit überhöhtem Relief und auf Wunsch mit Gebäuden.
-- **Wie du fährst:** Zeit je Unterstützungsmodus und Gang, Trittfrequenz je Gang, Verteilung von Leistung, Tempo und Steigung, Leistung bergauf und bergab.
+- **Wie du fährst:** Zeit je Unterstützungsmodus und Gang, Motorenergie je Stufe (Wh und Wh/km), Zeitleiste der Stufen, Trittfrequenz je Gang, Verteilung von Leistung, Tempo und Steigung, Leistung bergauf und bergab.
 - **Akku-Zustand in einem Satz:** „Dein Akku ist in gutem Zustand“ samt Hinweisen. Dahinter Ladevorgänge und volle Zyklen, Gesundheitstrend (nutzbare Wh), Zellbalance, Spannungseinbruch unter Last und Diagramme zu Ladestand, Temperatur, Zellabweichung und Strom.
 - **Fahrphysik (Schätzung):** Aus Gewicht, Tempo, Steigung und Leistung schätzt der Server Rollwiderstand und Luftwiderstand, den Leistungsbedarf auf der Ebene, Energie je km und Motoranteil, Bergauf-Werte (W/kg, VAM, echter Unterstützungsfaktor je Stufe) und, bei Hin- und Rückweg auf derselben Strecke, den Rollwiderstand ohne Windeinfluss. Voraussetzung: Gesamtgewicht in den Einstellungen. Alles sind Schätzwerte, kein Messwert. Abruf per `GET /api/v1/rides/{id}/physics`, `GET /api/v1/physics/compare` und das MCP-Werkzeug `get_physics`.
 - **Fahrtenliste** mit automatischen Namen (z. B. „Runde um …“, abschaltbar), Umbenennen, Suche, Filter und Routen-Vorschau.

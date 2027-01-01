@@ -49,7 +49,7 @@ SELECT id, ride_id, start_utc, distance_m, duration_s, moving_time_s, ascent_m, 
        json_extract(analysis_json, '$.summary.max_motor_power_w') AS max_motor_power_w,
        json_extract(analysis_json, '$.best_efforts.rider_power_w."300s"') AS best_5min_w,
        json_extract(analysis_json, '$.best_efforts.rider_power_w."1200s"') AS best_20min_w,
-       json_extract(analysis_json, '$.assist') AS assist_json,
+       json_remove(json_extract(analysis_json, '$.assist'), '$.timeline') AS assist_json,
        json_extract(analysis_json, '$.gears') AS gears_json,
        json_extract(analysis_json, '$.by_gradient') AS by_gradient_json,
        json_extract(analysis_json, '$.distributions') AS dist_json

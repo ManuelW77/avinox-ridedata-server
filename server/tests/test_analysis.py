@@ -1,10 +1,11 @@
 import json
+from dataclasses import fields
 
 import pytest
 
 from avinox.analysis import analyze, assist_name, best_efforts, histogram
 from avinox.buried import parse_buried
-from avinox.ride_rec import parse_ride
+from avinox.ride_rec import Sample, parse_ride
 from ridebuilder import ride
 from test_buried import LINES
 
@@ -141,3 +142,54 @@ def test_gradient_bin_without_pedaling():
     a = analyze(parse_ride(ride([{**s(t, rider=0, motor=100), 40: 500} for t in range(5)])))
     (b,) = a["by_gradient"].values()
     assert b["avg_pedaling_power_w"] is None and b["pedaling_seconds"] == 0 and b["avg_rider_power_w"] == 0
+
+
+def _sample(i: int, t: int, assist: int, motor: float = 200.0, rider_nm: float = 20.0, motor_nm: float = 40.0) -> Sample:
+    """Erfundenes Sample mit 18 km/h (5 m/s)."""
+    values = {f.name: None for f in fields(Sample)}
+    values.update(
+        seq=i, timestamp=1_700_000_000 + t, speed_kmh=18.0, assist_level=assist, cadence_rpm=70.0,
+        motor_torque_nm=motor_nm, rider_torque_nm=rider_nm, total_torque_nm=0.0, rider_power_w=100.0,
+        motor_power_w=motor, total_power_w=100.0 + motor, gear=5, distance_m=0, imu=(), event=0, extra={},
+    )
+    return Sample(**values)
+
+
+def _ride(samples: list[Sample]):
+    parsed = parse_ride(ride([], distance=2000))
+    parsed.samples = samples
+    return parsed
+
+
+def test_motor_energy_per_mode():
+    # 200 s Stufe 1 (1 km), 150 s Stufe 2, 50 s Stufe 3 (250 m, ohne Wert je Kilometer)
+    samples = [_sample(i, i, 1 if i < 200 else 2 if i < 350 else 3, motor=137.0 + i % 7) for i in range(400)]
+    a = analyze(_ride(samples))
+    modes = a["assist"]["per_mode"]
+    assert sum(m["motor_wh"] for m in modes.values()) == pytest.approx(a["energy"]["motor_wh"], abs=0.05 * len(modes) + 0.05)
+    assert modes["eco"]["motor_wh_per_km"] == pytest.approx(modes["eco"]["motor_wh"], abs=0.1)
+    assert modes["turbo"]["motor_wh_per_km"] is None
+    assert "motor_wh" not in a["gears"]["per_gear"]["5"]
+
+
+@pytest.mark.parametrize("seconds,has_value", [(100, True), (99, False)])
+def test_motor_wh_per_km_from_500_m(seconds, has_value):
+    mode = analyze(_ride([_sample(i, i, 1) for i in range(seconds)]))["assist"]["per_mode"]["eco"]
+    assert (mode["motor_wh_per_km"] is not None) == has_value
+
+
+def test_assist_timeline_with_change_and_pause():
+    # 10 s Stufe 1, 10 s Stufe 2, Pause von 10 min, 10 s Stufe 2
+    samples = [_sample(i, i + (600 if i >= 20 else 0), 1 if i < 10 else 2) for i in range(30)]
+    parts = analyze(_ride(samples))["assist"]["timeline"]
+    assert [p["mode"] for p in parts] == ["eco", "trail", "trail"]
+    # das letzte Sample vor der Pause zählt wie in den Intervallen mit 0 s
+    assert [(p["start_s"], p["end_s"]) for p in parts] == [(0, 10), (10, 19), (19, 29)]
+
+
+def test_series_torque_columns_at_end():
+    samples = [_sample(i, i, 1, rider_nm=20.0 + i, motor_nm=40.0 + (i % 2) * 0.25) for i in range(10)]
+    series = analyze(_ride(samples), series_points=5)["series"]
+    assert series["fields"][-2:] == ["rider_torque_nm", "motor_torque_nm"]
+    assert [r[-2] for r in series["rows"]] == [20.5, 22.5, 24.5, 26.5, 28.5]
+    assert [r[-1] for r in series["rows"]] == [40.1] * 5
