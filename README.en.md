@@ -26,9 +26,9 @@ Download in full size: [landscape](video/avinox-erklaervideo-en-quer.mp4) · [po
 
 - **Your totals at a glance:** distance, riding time, elevation and calories per day, week, month, year or all time, compared with the previous period. A bar shows how much energy you pedalled yourself and how much the motor added.
 - **Personal bests:** strongest 5 and 20 minutes, highest peak power, longest ride, most climbing, top speed, most efficient ride (km per percent of battery), best week.
-- **Every ride in detail:** a map of the track, coloured by speed, rider or motor power, altitude or assist mode. Plus charts for altitude, speed, power, cadence, battery and temperature.
+- **Every ride in detail:** a map of the track, coloured by speed, rider or motor power, altitude or assist mode. Plus charts for altitude, speed, power, torque, cadence, battery and temperature.
 - **Track in 3D:** replay the ride as a flight over the terrain, with exaggerated relief and buildings if you like.
-- **How you ride:** time per assist mode and gear, cadence per gear, distributions of power, speed and gradient, power uphill and downhill.
+- **How you ride:** time per assist mode and gear, motor energy per level (Wh and Wh/km), a timeline of the levels, cadence per gear, distributions of power, speed and gradient, power uphill and downhill.
 - **Battery health in one sentence:** “Your battery is in good shape” plus notes. Behind it: charges and full cycles, health trend (usable Wh), cell balance, voltage drop under load and charts for charge level, temperature, cell deviation and current.
 - **Ride physics (estimate):** From weight, speed, gradient and power the server estimates rolling and air resistance, the power needed on flat ground, energy per km and motor share, climbing figures (W/kg, VAM, real assist factor per level) and, for out-and-back rides on the same road, rolling resistance with the wind averaged out. Requires your total weight in the settings. All values are estimates, not measurements. Available via `GET /api/v1/rides/{id}/physics`, `GET /api/v1/physics/compare` and the MCP tool `get_physics`.
 - **Ride list** with automatic names (e.g. “Loop around …”, can be switched off), renaming, search, filters and route previews.

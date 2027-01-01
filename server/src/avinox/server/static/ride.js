@@ -96,6 +96,12 @@
     mode: { field: "assist_level" },
   };
 
+  // Eigene Modi (ab 20) starten hinter den festen Stufen und bekommen nie das Grau von „aus“
+  const modeColor = (level) => {
+    const n = MODE_COLORS.length;
+    return level >= 20 ? MODE_COLORS[1 + ((level - 15) % (n - 1))] : MODE_COLORS[((level % n) + n) % n];
+  };
+
   const EMPTY_FC = { type: "FeatureCollection", features: [] };
   const currentKey = () => pressedKey(document.getElementById("color-by"), "speed");
 
@@ -163,7 +169,7 @@
       const colorFor = (v) => {
         if (v == null) return -1;
         const k = Math.round(v);
-        if (!seen.has(k)) seen.set(k, MODE_COLORS[((k % MODE_COLORS.length) + MODE_COLORS.length) % MODE_COLORS.length]);
+        if (!seen.has(k)) seen.set(k, modeColor(k));
         return k;
       };
       classes = vals.map(colorFor);
@@ -656,6 +662,23 @@
   let charts = [];
   let chartRows = [];
 
+  // Gleitender Mittelwert: je Punkt alle Werte im Abstand von höchstens seconds/2 (nach offset_s), null zählt nicht
+  function smooth(values, times, seconds) {
+    const half = seconds / 2;
+    let lo = 0, hi = 0, sum = 0, n = 0;
+    return values.map((_, i) => {
+      while (hi < values.length && times[hi] <= times[i] + half) {
+        if (values[hi] != null) { sum += values[hi]; n++; }
+        hi++;
+      }
+      while (times[lo] < times[i] - half) {
+        if (values[lo] != null) { sum -= values[lo]; n--; }
+        lo++;
+      }
+      return n ? sum / n : null;
+    });
+  }
+
   function buildCharts() {
     if (!chartsEl) return;
     charts.forEach((u) => u.destroy());
@@ -712,6 +735,17 @@
       const d = { title: tr("c.power"), data: [], series: [] };
       if (hasData(rp)) { d.data.push(rp); d.series.push({ label: tr("s.rider"), stroke: c.rider, value: val("W", 0) }); }
       if (hasData(mp)) { d.data.push(mp); d.series.push({ label: tr("s.motor"), stroke: c.motor, value: val("W", 0) }); }
+      defs.push(d);
+    }
+    const rt = get("rider_torque_nm"), mt = get("motor_torque_nm");
+    if (rt.concat(mt).some((v) => v > 0)) {
+      const times = get("offset_s");
+      const d = { title: tr("c.torque"), data: [], series: [] };
+      [[rt, "c.torque_rider", c.rider], [mt, "c.torque_motor", c.motor]].forEach(([values, key, color]) => {
+        if (!hasData(values)) return;
+        d.data.push(smooth(values, times, 30));
+        d.series.push({ label: tr(key), stroke: color, value: val("Nm", 0) });
+      });
       defs.push(d);
     }
     const cad = get("cadence_rpm");
@@ -809,7 +843,72 @@
     }
   }
 
+  /* ------------------------------------------------- Zeitleiste der Stufen */
+
+  // Ein SVG für das Band (Hunderte Abschnitte), Zeitachse und Legende als HTML
+  function initTimeline() {
+    const box = document.getElementById("mode-timeline");
+    const parts = ride.timeline || [];
+    if (!box || !parts.length) return;
+    const total = parts[parts.length - 1].end_s;
+    if (!(total > 0)) return;
+    const levelByName = {};
+    Object.keys(modes).forEach((k) => { levelByName[modes[k]] = Number(k); });
+    const levelOf = (name) => {
+      if (name in levelByName) return levelByName[name];
+      const m = /_(\d+)$/.exec(name);
+      return m ? Number(m[1]) : 0;
+    };
+
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 1000 1");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true");
+    const seen = new Map();
+    parts.forEach((p) => {
+      const level = levelOf(p.mode);
+      seen.set(p.mode, level);
+      const r = document.createElementNS(NS, "rect");
+      const x = (p.start_s / total) * 1000;
+      r.setAttribute("x", x);
+      // etwas überlappen, sonst bleiben zwischen den Abschnitten helle Fugen
+      r.setAttribute("width", Math.min(1000 - x, ((p.end_s - p.start_s) / total) * 1000 + 0.5));
+      r.setAttribute("height", 1);
+      r.setAttribute("fill", modeColor(level));
+      svg.appendChild(r);
+    });
+    box.querySelector(".tl-band").appendChild(svg);
+    legendInto(box.querySelector(".legend"), [...seen].sort((a, b) => a[1] - b[1]).map(([name, level]) => [modeColor(level), name]));
+
+    const axis = box.querySelector(".tl-axis");
+    const minutes = total / 60;
+    const step = [0.25, 0.5, 1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 360].find((s) => minutes / s <= 4.5) || 360;
+    const drawAxis = () => {
+      axis.textContent = "";
+      const width = axis.clientWidth;
+      let lastRight = -Infinity;
+      for (let i = 0; i * step <= minutes; i++) {
+        const m = i * step;
+        const label = document.createElement("span");
+        label.textContent = step < 1
+          ? Math.floor(m) + ":" + String(Math.round((m % 1) * 60)).padStart(2, "0")
+          : Math.round(m) + " min";
+        axis.appendChild(label);
+        const w = label.offsetWidth;
+        const left = Math.min(Math.max((width * m) / minutes - w / 2, 0), width - w);
+        if (left < lastRight + 4) { label.remove(); continue; }
+        label.style.left = left + "px";
+        lastRight = left + w;
+      }
+    };
+    drawAxis();
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(drawAxis).observe(axis);
+  }
+
   /* ---------------------------------------------------------------- Start */
+
+  try { initTimeline(); } catch (e) { console.error("Zeitleiste:", e); }
 
   try { initCharts(); } catch (e) { console.error("Diagramme:", e); }
 

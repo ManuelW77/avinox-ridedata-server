@@ -1,5 +1,6 @@
 """Tests für Server-API, Weboberfläche und ``avinox import`` – nur synthetische Daten."""
 
+import json
 import re
 from datetime import UTC, datetime
 
@@ -10,6 +11,7 @@ from avinox import cli
 from avinox.server import store as store_mod
 from avinox.server.app import create_app
 from avinox.server.config import load_settings
+from avinox.server.db import Database
 from ridebuilder import ride
 from test_buried import LINES
 from test_track import T0, gps_sample
@@ -568,3 +570,42 @@ def test_apply_mode_names_covers_moving_seconds():
     apply_mode_names(a, {21: "Buddy"})
     assert set(a["assist"]["moving_seconds_per_mode"]) == {"Buddy", "eco"}
     assert "Buddy" in a["assist"]["seconds_per_mode"] and "Buddy" in a["assist"]["per_mode"]
+
+
+def test_apply_mode_names_covers_timeline():
+    from avinox.server.store import apply_mode_names
+    a = {"assist": {"timeline": [{"start_s": 0, "end_s": 5, "mode": "eigen_21"}, {"start_s": 5, "end_s": 9, "mode": "eco"}]}}
+    apply_mode_names(a, {21: "Buddy"})
+    assert [p["mode"] for p in a["assist"]["timeline"]] == ["Buddy", "eco"]
+
+
+def _two_modes():
+    def smp(t):
+        d = gps_sample(t, 5 * t)
+        d.update({8: 1 if t < 150 else 2, 14: 20000, 11: 4000})
+        return d
+    return ride([smp(t) for t in range(300)], start=T0, end=T0 + 300, distance=1500)
+
+
+def test_ride_page_shows_energy_timeline_and_motor_torque(client, settings):
+    pk = put(client, settings, _two_modes()).json()["ride"]
+    page = client.get(f"/rides/{pk}").text
+    assert 'id="mode-timeline"' in page and "Wh/km" in page and "Steile Anstiege" in page
+    assert "max. Drehmoment Motor" in page
+    assert '"timeline": [{"start_s": 0, "end_s": 150, "mode": "eco"}' in page
+
+
+def test_ride_page_with_old_analysis(client, settings):
+    """Auswertung ohne die neuen Felder (noch nicht neu berechnet) rendert ohne Fehler."""
+    pk = put(client, settings, _two_modes()).json()["ride"]
+    db = Database(settings.db_path)
+    a = json.loads(db.one("SELECT analysis_json FROM rides WHERE id = ?", (pk,))["analysis_json"])
+    del a["assist"]["timeline"]
+    for mode in a["assist"]["per_mode"].values():
+        del mode["motor_wh"], mode["motor_wh_per_km"]
+    a["series"]["fields"] = a["series"]["fields"][:-2]
+    a["series"]["rows"] = [r[:-2] for r in a["series"]["rows"]]
+    db.execute("UPDATE rides SET analysis_json = ? WHERE id = ?", (json.dumps(a), pk))
+    r = client.get(f"/rides/{pk}")
+    assert r.status_code == 200
+    assert 'id="mode-timeline"' not in r.text and "Steile Anstiege" not in r.text
