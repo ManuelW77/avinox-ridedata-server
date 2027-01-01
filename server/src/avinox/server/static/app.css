@@ -817,3 +817,31 @@ table.plain.modes th:last-child, table.plain.modes td:last-child { padding-right
 #bat-charts .chart-head { margin: 1.1rem 0 0.4rem; padding-top: 1rem; border-top: 1px solid var(--hair); }
 #bat-charts > .chart-head:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .card dl.kv + .bars { margin-top: 0.9rem; }
+
+/* ---- Fahrhinweise: Gangwahl-Balken und Hinweisliste (Dringlichkeit als Wort und Zeichen, Farbe nur zusätzlich) ---- */
+.cols-drive > .adv-card { grid-column: 1 / -1; }
+.adv-bar { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; margin-bottom: 0.5rem; }
+.adv-bar span { flex-basis: 0; min-width: 2px; }
+.adv-bar .fit, .adv-legend i.fit { background: var(--up); }
+.adv-bar .heavy, .adv-legend i.heavy { background: var(--rider); }
+.adv-bar .light, .adv-legend i.light { background: var(--alt); }
+.adv-bar .rest, .adv-legend i.rest { background: var(--ink-3); }
+.adv-legend { margin-bottom: 0.5rem; }
+.adv-list { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.adv-list li { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px solid var(--hair); }
+.adv-sev { font-size: 0.75rem; font-weight: 600; color: var(--ink-2); white-space: nowrap; padding-top: 0.15rem; }
+.adv-list li.warn .adv-sev { color: var(--warn); }
+.adv-list li.tip .adv-sev { color: var(--motor); }
+.adv-empty { margin: 0.6rem 0 0; }
+
+/* ---- Anstiege und Abfahrten ---- */
+#sec-segments .figures > * { flex-basis: 8rem; }
+.seg-sub { margin: 1.1rem 0 0.4rem; }
+table.seg-table th, table.seg-table td { white-space: nowrap; padding-left: 0.45rem; padding-right: 0.45rem; }
+table.seg-table th:first-child, table.seg-table td:first-child { padding-left: 0.3rem; position: sticky; left: 0; background: var(--surface); }
+.seg-row { cursor: pointer; }
+.seg-row:hover td, .seg-row.on td, table.seg-table .seg-row.on td:first-child { background: var(--surface-2); }
+.seg-btn { border: 0; background: transparent; color: inherit; font: inherit; padding: 0.15rem 0.2rem; cursor: pointer; border-radius: 6px; }
+.seg-btn:focus-visible { outline: 2px solid var(--motor); outline-offset: 1px; }
+.seg-btn[aria-pressed="true"] { font-weight: 650; }
+.seg-row:hover td:first-child { background: var(--surface-2); }

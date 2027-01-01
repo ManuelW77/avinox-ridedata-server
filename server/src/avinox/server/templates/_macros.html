@@ -74,3 +74,26 @@
   {% if not peak %}<p class="muted small">{{ t('no_data') }}</p>{% endif %}
 </div>
 {%- endmacro %}
+
+{# Fahrhinweise (Fahrt oder gesamt): Gangwahl-Balken, Schaltzeile und Hinweise; Dringlichkeit steht auch als Wort da #}
+{% macro advice_body(block, hints, empty_text) -%}
+{% set g = block.gear if block else none %}
+{% if g and g.fit_pct is not none %}
+{% set names = {'fit': t('adv.bar.fit'), 'heavy': t('adv.bar.heavy'), 'light': t('adv.bar.light'), 'rest': t('adv.bar.rest')} %}
+{% set parts = [('fit', g.fit_pct), ('heavy', g.heavy_pct), ('light', g.light_pct), ('rest', [100 - g.fit_pct - g.heavy_pct - g.light_pct, 0] | max)] %}
+<div class="adv-bar" role="img" aria-label="{{ t('adv.bar') }}: {% for k, p in parts %}{{ names[k] }} {{ p | num }} %{{ ', ' if not loop.last }}{% endfor %}">
+  {% for k, p in parts %}{% if p > 0 %}<span class="{{ k }}" style="flex-grow: {{ p }}"></span>{% endif %}{% endfor %}
+</div>
+<div class="legend adv-legend" aria-hidden="true">{% for k, p in parts %}<span><i class="{{ k }}"></i>{{ names[k] }} {{ p | num }} %</span>{% endfor %}</div>
+{% endif %}
+{% if block and block.shifts and block.shifts.total %}<p class="muted small">{{ t('adv.shifts', u=block.shifts.under_load | num, t=block.shifts.total | num) }}</p>{% endif %}
+{% set severities = {'warn': '▲ ' ~ t('adv.sev.warn'), 'tip': '◆ ' ~ t('adv.sev.tip'), 'info': '● ' ~ t('adv.sev.info')} %}
+{% set texts = [] %}{% for h in hints or [] %}{% set text = h | advice_text %}{% if text %}{% set _ = texts.append((h.severity, text)) %}{% endif %}{% endfor %}
+{% if texts %}
+<ul class="adv-list">
+  {% for severity, text in texts %}
+  <li class="{{ severity }}"><span class="adv-sev">{{ severities[severity] }}</span><span>{{ text }}</span></li>
+  {% endfor %}
+</ul>
+{% else %}<p class="adv-empty">{{ empty_text }}</p>{% endif %}
+{%- endmacro %}

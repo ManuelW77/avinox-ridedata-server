@@ -82,6 +82,7 @@ Fehlende Felder: Protobuf lässt Nullwerte weg. Leistung, Geschwindigkeit, Stufe
 | 75 | Ereignis | 2 = letztes Sample der Fahrt, sonst 0 |
 
 Parser: `server/src/avinox/ride_rec.py`, Kennzahlen: `server/src/avinox/summary.py`, Auswertung: `server/src/avinox/analysis.py`, GPS: `server/src/avinox/track.py`, Nutzungsstatistik: `server/src/avinox/buried.py`.
+Streckenabschnitte (`segments.py`) und Fahrhinweise (`advice.py`) sind Ports der App (`Segments.kt`, `SegmentStore.kt`, `RideAdvice.kt`) mit denselben Schwellen. Änderungen dort nachziehen; beide liegen im `analysis_json` (`segments`, `advice`).
 
 **GPS:** Feld 31/32 nicht in jeder Sekunde neu (Position wiederholt sich), Fahrten ohne Fix haben keine Koordinaten. Für die Karte: Ausreißer > 150 km/h entfernen, Douglas-Peucker mit 3 m → ca. 350 statt 4600 Punkte für 18 km.
 

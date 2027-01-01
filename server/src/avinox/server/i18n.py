@@ -34,6 +34,33 @@ def current() -> str:
     return _current.get()
 
 _DE: dict[str, str] = {
+    # --- Fahrhinweise (Texte wie in der App, AdviceStrings.swift)
+    "adv.title": "Fahrhinweise", "adv.all_rides": "über alle Fahrten", "adv.sev.warn": "Wichtig", "adv.sev.tip": "Tipp", "adv.sev.info": "Info",
+    "adv.empty": "Keine Auffälligkeiten auf dieser Fahrt.", "adv.empty_all": "Keine Auffälligkeiten.",
+    "adv.shifts": "Schaltvorgänge unter Last: {u} von {t}", "adv.trend": "Zu schwer: zuletzt {r} %, davor {p} %",
+    "adv.missing": "{m} Fahrten werden noch ausgewertet", "adv.bar": "Gangwahl beim Treten",
+    "adv.bar.fit": "Passt", "adv.bar.heavy": "Zu schwer", "adv.bar.light": "Zu leicht", "adv.bar.rest": "Rest",
+    "adv.gh.head": "Zu schwerer Gang: {pct} % der Tretzeit unter 60 U/min bei hoher Last", "adv.gh.gear": ", vor allem in Gang {g}",
+    "adv.gh.tail": ". Früher herunterschalten schont Knie und Akku.", "adv.gh.wh": " Der Motor brauchte dabei {a} statt {b} Wh pro Minute.",
+    "adv.gl.main": "Zu leichter Gang: {pct} % der Tretzeit über 100 U/min bei wenig Kraft{g}. Ein bis zwei Gänge schwerer bringt mehr Vortrieb.",
+    "adv.gear.paren": " (Gang {g})", "adv.hs.main": "Anfahren im schweren Gang{g}{r}. Vor dem Anhalten herunterschalten.", "adv.hs.rides": " – in {n} Fahrten",
+    "adv.sl.main": "{pct} % der Schaltvorgänge unter hoher Last ({c} von {t}). Beim Schalten kurz Druck vom Pedal nehmen schont Kette und Ritzel.",
+    "adv.af.main": "{m} min Turbo oder Boost im Flachen{d}. Eco oder Trail reicht hier und spart Akku.", "adv.af.pct": "{p} % der Flachstrecke",
+    "adv.al.main": "{m} min Eco oder aus an steilen Stellen mit schwerem Treten. Eine höhere Stufe oder ein leichterer Gang entlastet.",
+    "adv.o25.main": "{o} % der Fahrzeit über 25 km/h, davon {p} % in Turbo oder Boost. Dort unterstützt der Motor ohnehin nicht mehr.",
+    "adv.cf.head": "Bei {c} von {t} Anstiegen ließ deine Leistung stark nach", "adv.cf.detail": " (bis {d})", "adv.cf.tail": ". Gleichmäßiger anfangen hält länger.",
+    "adv.hr.main": "{m} min mit hohem Puls (ab 85 %{mx}) in Eco oder aus. Eine Stufe mehr senkt die Belastung.", "adv.hr.max": " von {b} bpm",
+    "adv.tb.main": "Gangwahl wird besser: zu schwer zuletzt {r} % statt {p} %.", "adv.tw.main": "Gangwahl wird schlechter: zu schwer zuletzt {r} % statt {p} %.",
+    # --- Anstiege und Abfahrten
+    "seg.title": "Anstiege und Abfahrten", "seg.climbs": "Anstiege", "seg.descents": "Abfahrten", "seg.climb": "Anstieg {n}", "seg.descent": "Abfahrt {n}",
+    "seg.count": "Anzahl", "seg.ascent": "Höhenmeter", "seg.descent_m": "Tiefenmeter", "seg.time_up": "Zeit bergauf", "seg.time_down": "Zeit bergab",
+    "seg.avg_speed": "Ø Tempo", "seg.max_speed": "Max-Tempo bergab", "seg.steepest": "Steilste Stelle", "seg.coast": "Rollen ohne Treten",
+    "seg.steep_part": "Am Steilstück (über 10 %)", "seg.steep_time": "Zeit", "seg.steep_mode": "Stufe", "seg.steep_gear": "Gang",
+    "seg.steep_cad": "Trittfrequenz", "seg.steep_motor": "Motoranteil",
+    "seg.th.name": "Abschnitt", "seg.th.at": "bei km", "seg.th.length": "Länge", "seg.th.height": "Höhe", "seg.th.grade": "Ø %", "seg.th.max_grade": "steilste %",
+    "seg.th.duration": "Dauer", "seg.th.speed": "Ø / max km/h", "seg.th.power": "Fahrer / Motor W", "seg.th.mode": "Stufe", "seg.th.gear_changes": "Schaltungen",
+    "seg.th.coast": "Rollen", "seg.th.stops": "Stopps", "seg.th.battery": "Akku", "seg.hint_map": "Zeile wählen, um den Abschnitt auf der Karte hervorzuheben.",
+    "seg.laps": "Runden", "seg.lap": "Runde {n}", "seg.lap_th": "Runde", "seg.lap_descent": "Abfahrt", "seg.lap_climb": "Anstieg", "seg.fastest": "schnellste",
     # --- Rahmen
     "nav.overview": "Übersicht", "nav.rides": "Fahrten", "nav.bike": "Bike & Akku", "nav.sync": "Sync", "nav.settings": "Einstellungen",
     "lang.label": "Sprache", "theme.to_dark": "Dunkler Modus", "theme.to_light": "Heller Modus", "footer.heart": "Herz", "footer.bike": "Fahrrad",
@@ -568,6 +595,33 @@ _DE: dict[str, str] = {
 }
 
 _EN: dict[str, str] = {
+    # --- Riding tips (texts as in the app)
+    "adv.title": "Riding tips", "adv.all_rides": "across all rides", "adv.sev.warn": "Important", "adv.sev.tip": "Tip", "adv.sev.info": "Info",
+    "adv.empty": "Nothing unusual on this ride.", "adv.empty_all": "Nothing unusual.",
+    "adv.shifts": "Shifts under load: {u} of {t}", "adv.trend": "Too heavy: recently {r} %, before {p} %",
+    "adv.missing": "{m} rides are still being analysed", "adv.bar": "Gear choice while pedalling",
+    "adv.bar.fit": "Fits", "adv.bar.heavy": "Too heavy", "adv.bar.light": "Too light", "adv.bar.rest": "Other",
+    "adv.gh.head": "Gear too heavy: {pct} % of pedalling time under 60 rpm at high load", "adv.gh.gear": ", mostly in gear {g}",
+    "adv.gh.tail": ". Shifting down earlier saves your knees and the battery.", "adv.gh.wh": " The motor used {a} instead of {b} Wh per minute.",
+    "adv.gl.main": "Gear too light: {pct} % of pedalling time above 100 rpm with little force{g}. One or two gears harder gives more drive.",
+    "adv.gear.paren": " (gear {g})", "adv.hs.main": "Starting in a heavy gear{g}{r}. Shift down before stopping.", "adv.hs.rides": " – in {n} rides",
+    "adv.sl.main": "{pct} % of shifts under high load ({c} of {t}). Easing off the pedals while shifting protects chain and sprockets.",
+    "adv.af.main": "{m} min of Turbo or Boost on the flat{d}. Eco or Trail is enough here and saves battery.", "adv.af.pct": "{p} % of the flat distance",
+    "adv.al.main": "{m} min of Eco or off on steep sections with heavy pedalling. A higher level or an easier gear helps.",
+    "adv.o25.main": "{o} % of ride time above 25 km/h, {p} % of it in Turbo or Boost. The motor no longer assists there anyway.",
+    "adv.cf.head": "On {c} of {t} climbs your power dropped a lot", "adv.cf.detail": " (up to {d})", "adv.cf.tail": ". Starting more evenly lasts longer.",
+    "adv.hr.main": "{m} min with a high heart rate (from 85 %{mx}) in Eco or off. One level more lowers the strain.", "adv.hr.max": " of {b} bpm",
+    "adv.tb.main": "Gear choice is improving: too heavy recently {r} % instead of {p} %.", "adv.tw.main": "Gear choice is getting worse: too heavy recently {r} % instead of {p} %.",
+    # --- Climbs and descents
+    "seg.title": "Climbs and descents", "seg.climbs": "Climbs", "seg.descents": "Descents", "seg.climb": "Climb {n}", "seg.descent": "Descent {n}",
+    "seg.count": "Count", "seg.ascent": "Elevation gain", "seg.descent_m": "Descent", "seg.time_up": "Time uphill", "seg.time_down": "Time downhill",
+    "seg.avg_speed": "Avg speed", "seg.max_speed": "Top speed downhill", "seg.steepest": "Steepest point", "seg.coast": "Coasting",
+    "seg.steep_part": "On the steep parts (over 10 %)", "seg.steep_time": "Time", "seg.steep_mode": "Level", "seg.steep_gear": "Gear",
+    "seg.steep_cad": "Cadence", "seg.steep_motor": "Motor share",
+    "seg.th.name": "Section", "seg.th.at": "at km", "seg.th.length": "Length", "seg.th.height": "Height", "seg.th.grade": "Avg %", "seg.th.max_grade": "Steepest %",
+    "seg.th.duration": "Duration", "seg.th.speed": "Avg / max km/h", "seg.th.power": "Rider / motor W", "seg.th.mode": "Level", "seg.th.gear_changes": "Shifts",
+    "seg.th.coast": "Coasting", "seg.th.stops": "Stops", "seg.th.battery": "Battery", "seg.hint_map": "Select a row to highlight the section on the map.",
+    "seg.laps": "Laps", "seg.lap": "Lap {n}", "seg.lap_th": "Lap", "seg.lap_descent": "Descent", "seg.lap_climb": "Climb", "seg.fastest": "fastest",
     "nav.overview": "Overview", "nav.rides": "Rides", "nav.bike": "Bike & battery", "nav.sync": "Sync", "nav.settings": "Settings",
     "lang.label": "Language", "theme.to_dark": "Dark mode", "theme.to_light": "Light mode", "footer.heart": "heart", "footer.bike": "bike",
     "btn.upload": "Upload files",
@@ -1148,6 +1202,61 @@ def pick_language(query: str | None, cookie: str | None, accept: str | None) -> 
         if base in LANGS and q > 0:
             ranked.append((-q, i, base))
     return min(ranked)[2] if ranked else DEFAULT_LANG
+
+
+# ----------------------------------------------------------------- Fahrhinweise
+
+
+def advice_text(hint: dict, lang: str = DEFAULT_LANG) -> str | None:
+    """Satz zu einem Hinweis (``code``/``values``, siehe ``avinox.advice``); unbekannte Codes und fehlende Werte: None."""
+    v = hint.get("values") or {}
+
+    def tx(key: str, **kw) -> str:
+        return t(f"adv.{key}", lang, **kw)
+
+    def n(key: str, digits: int = 1) -> str | None:
+        """Höchstens ``digits`` Nachkommastellen, ohne Nullen am Ende."""
+        if v.get(key) is None:
+            return None
+        text = num(v[key], digits, lang)
+        return text.rstrip("0").rstrip(",.") if digits else text
+
+    def whole(key: str, divisor: int = 1) -> str | None:
+        return None if v.get(key) is None else num(int(v[key] / divisor + 0.5), 0, lang)
+
+    gears = ", ".join(str(g) for g in v.get("gears") or [])
+    paren = tx("gear.paren", g=gears) if gears else ""
+    code = hint.get("code")
+    if code == "gear_too_heavy" and n("heavy_pct"):
+        text = tx("gh.head", pct=n("heavy_pct")) + (tx("gh.gear", g=gears) if gears else "") + tx("gh.tail")
+        if n("heavy_wh_per_min") and n("fit_wh_per_min"):
+            text += tx("gh.wh", a=n("heavy_wh_per_min"), b=n("fit_wh_per_min"))
+        return text
+    if code == "gear_too_light" and n("light_pct"):
+        return tx("gl.main", pct=n("light_pct"), g=paren)
+    if code == "heavy_start":
+        return tx("hs.main", g=paren, r=tx("hs.rides", n=whole("rides")) if v.get("rides") is not None else "")
+    if code == "shift_under_load" and n("pct") and whole("count") and whole("total"):
+        return tx("sl.main", pct=n("pct"), c=whole("count"), t=whole("total"))
+    if code == "assist_too_high_flat" and whole("seconds", 60):
+        detail = [tx("af.pct", p=n("pct"))] if n("pct") else []
+        if n("wh", 0):
+            detail.append(f"{n('wh', 0)} Wh")
+        return tx("af.main", m=whole("seconds", 60), d=f" ({', '.join(detail)})" if detail else "")
+    if code == "assist_too_low_steep" and whole("seconds", 60):
+        return tx("al.main", m=whole("seconds", 60))
+    if code == "over_25_high_assist" and n("over_pct") and n("pct"):
+        return tx("o25.main", o=n("over_pct"), p=n("pct"))
+    if code == "climb_fade" and whole("count") and whole("climbs"):
+        detail = [f"−{n('worst_drop_pct', 0)} %"] if n("worst_drop_pct", 0) else []
+        if whole("first_w") and whole("last_w"):
+            detail.append(f"{whole('first_w')} → {whole('last_w')} W")
+        return tx("cf.head", c=whole("count"), t=whole("climbs")) + (tx("cf.detail", d=", ".join(detail)) if detail else "") + tx("cf.tail")
+    if code == "hr_high_low_assist" and whole("seconds", 60):
+        return tx("hr.main", m=whole("seconds", 60), mx=tx("hr.max", b=whole("max_bpm")) if whole("max_bpm") else "")
+    if code in ("trend_heavy_better", "trend_heavy_worse") and n("recent_pct") and n("previous_pct"):
+        return tx("tb.main" if code == "trend_heavy_better" else "tw.main", r=n("recent_pct"), p=n("previous_pct"))
+    return None
 
 
 # ----------------------------------------------------------------- Zahlen, Datum
