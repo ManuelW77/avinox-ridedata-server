@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from markupsafe import Markup, escape
 
+from ..advice import combine_advice
 from ..analysis import ASSIST_LEVELS, GEAR_MIN_MOVING_S, GRADIENT_BINS, _label, _load_hints
 from . import i18n
 from .i18n import t
@@ -52,7 +53,8 @@ SELECT id, ride_id, start_utc, distance_m, duration_s, moving_time_s, ascent_m, 
        json_remove(json_extract(analysis_json, '$.assist'), '$.timeline') AS assist_json,
        json_extract(analysis_json, '$.gears') AS gears_json,
        json_extract(analysis_json, '$.by_gradient') AS by_gradient_json,
-       json_extract(analysis_json, '$.distributions') AS dist_json
+       json_extract(analysis_json, '$.distributions') AS dist_json,
+       json_extract(analysis_json, '$.advice') AS advice_json
 FROM rides
 ORDER BY start_utc IS NULL, start_utc DESC, path DESC
 """
@@ -327,7 +329,7 @@ def load_rows(db, tz: ZoneInfo) -> list[dict]:
     for row in db.query(RIDE_SQL):
         r = dict(row)
         r["distance_km"] = (r["distance_m"] or 0) / 1000
-        for key in ("assist", "gears", "dist", "by_gradient"):
+        for key in ("assist", "gears", "dist", "by_gradient", "advice"):
             raw = r.pop(f"{key}_json", None)
             try:
                 parsed = json.loads(raw) if raw else None
@@ -534,7 +536,24 @@ def _build_all(rows: list[dict], today: date, lang: str, compare_mode: str = "el
     }
 
 
+def advice(rows: list[dict]) -> dict:
+    """Fahrhinweise über ALLE Fahrten, unabhängig vom gewählten Zeitraum (wie ``Library.advice`` der App ohne ``sinceMs``).
+
+    ``rides``/``rides_missing``: Fahrten mit bzw. ohne Hinweis-Block; ohne Datum zählen sie als älteste.
+    """
+    ordered = sorted(rows, key=lambda r: (r["start_utc"] or "", r["id"]))
+    blocks = [r["advice"] for r in ordered if r.get("advice")]
+    return {"rides": len(blocks), "rides_missing": len(rows) - len(blocks), **combine_advice(blocks)}
+
+
 def build(rows: list[dict], period: str, offset: int, today: date, lang: str = "de", compare_mode: str = "elapsed") -> dict:
+    """Übersicht für einen Zeitraum, dazu unter ``advice`` die Fahrhinweise über alle Fahrten."""
+    out = _build_period(rows, period, offset, today, lang, compare_mode)
+    out["advice"] = advice(rows)
+    return out
+
+
+def _build_period(rows: list[dict], period: str, offset: int, today: date, lang: str, compare_mode: str) -> dict:
     if period not in PERIODS:
         raise ValueError(f"Unbekannter Zeitraum: {period}")
     if period == "all":

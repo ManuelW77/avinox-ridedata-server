@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import figure, figure_text, ico with context %}
+{% from "_macros.html" import figure, figure_text, ico, advice_body with context %}
 {% block title %}{{ t('dash.title') }} – Avinox Ride Data{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', path='vendor/uplot/uPlot.min.css').path }}">
@@ -94,6 +94,19 @@
   <h2 class="section-title">{{ ico('chart') }}{{ t('dash.mix.title') }}</h2>
   <div id="mix"></div>
 </section>
+
+{# ------------------------------------------------------------ Fahrhinweise (über alle Fahrten, unabhängig vom Zeitraum) #}
+{% set adv = dash.advice %}
+{% if adv and adv.rides %}
+<div class="block t-motor" id="sec-advice" data-jump="{{ t('adv.title') }}">
+  <h2 class="section-title">{{ ico('info') }}{{ t('adv.title') }} <span class="muted small">{{ t('adv.all_rides') }}</span></h2>
+  <section class="card adv-card" id="advice-card">
+    {% if adv.trend %}<p class="muted small">{{ t('adv.trend', r=adv.trend.recent_pct | num(1), p=adv.trend.previous_pct | num(1)) }}</p>{% endif %}
+    {{ advice_body(adv.block, adv.hints, t('adv.empty_all')) }}
+    {% if adv.rides_missing %}<p class="muted small">{{ t('adv.missing', m=adv.rides_missing) }}</p>{% endif %}
+  </section>
+</div>
+{% endif %}
 
 {# ------------------------------------------------------------ Bestwerte #}
 {% set groups = [('rider', t('group.rider')), ('motor', t('group.motor')), ('ride', t('group.ride')), ('period', t('group.period'))] %}
