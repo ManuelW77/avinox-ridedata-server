@@ -8,14 +8,19 @@ Werte aus der Nutzungsstatistik (``buried_rec``).
 
 from __future__ import annotations
 
+import logging
 import math
 from collections import Counter
 from dataclasses import fields
 
+from .advice import ride_advice
 from .buried import RideStats, Session, match_ride
 from .ride_rec import Ride, Sample
+from .segments import analyze_segments
 from .summary import MAX_GAP_S, MOVING_MIN_KMH, _intervals, summarize
 from .track import bounds, track_length_m, track_points
+
+log = logging.getLogger("avinox.analysis")
 
 ASSIST_LEVELS = {0: "aus", 1: "eco", 2: "trail", 3: "turbo", 4: "auto", 5: "boost"}
 """Zuordnung Feld 8 -> Modus, abgeglichen mit ``assist_mode_usage`` (3 = turbo vermutet).
@@ -426,6 +431,12 @@ def analyze(
         "series": _series(s, dts, series_points),
         "device_stats": None,
     }
+    # Nachrangige Auswertungen: ein Fehler darin darf den Import der Fahrt nicht verhindern.
+    for key, compute in (("segments", lambda: analyze_segments(ride, dts, points)), ("advice", lambda: ride_advice(s, dts))):
+        try:
+            result[key] = compute()
+        except Exception:
+            log.exception("Auswertung '%s' der Fahrt %s fehlgeschlagen", key, ride.header.ride_id)
     if sessions:
         stats = match_ride(ride, sessions)
         if stats:

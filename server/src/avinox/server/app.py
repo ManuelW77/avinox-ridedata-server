@@ -310,6 +310,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     templates.env.filters["day"] = day_filter
     templates.env.tests["match"] = lambda value, pattern: re.match(pattern, str(value)) is not None
     templates.env.filters["num"] = num_filter
+    templates.env.filters["advice_text"] = lambda hint: i18n.advice_text(hint, i18n.current())
     templates.env.globals["t"] = t_global
     templates.env.globals["app_version"] = APP_VERSION
 

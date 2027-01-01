@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import figure, figure_text, bars, bars_pair, ico with context %}
+{% from "_macros.html" import figure, figure_text, bars, bars_pair, ico, advice_body with context %}
 {% block title %}{{ ride.name }} · {{ ride.start_utc | localtime if ride.start_utc else t('ride_n', n=ride.ride_id) }} – Avinox Ride Data{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', path='vendor/maplibre/maplibre-gl.css').path }}">
@@ -128,6 +128,86 @@
 </section>
 </div>
 
+{% set sg = a.get('segments') %}
+{% if sg and sg.segments %}
+{% set du = sg.climbs %}{% set dd = sg.descents %}
+{% macro mode_label(level) %}{% if level is none %}–{% else %}{{ mode_names.get(level | string, ('eigen_' if level >= 20 else 'stufe_') ~ level) }}{% endif %}{% endmacro %}
+<div class="block t-hill" id="sec-segments" data-jump="{{ t('seg.title') }}">
+  <h2 class="section-title">{{ ico('mountain') }}{{ t('seg.title') }}</h2>
+  <div class="grid cols-2">
+    {% if du.count %}
+    <section class="card">
+      <h2>{{ t('seg.climbs') }}</h2>
+      <div class="figures">
+        {{ figure(du.count, t('seg.count')) }}
+        {{ figure(du.ascent_m, t('seg.ascent'), 'm') }}
+        {{ figure_text(du.time_s | duration, t('seg.time_up')) }}
+        {{ figure(du.avg_speed_kmh, t('seg.avg_speed'), 'km/h', 1) }}
+        {{ figure(du.steepest_grade_pct, t('seg.steepest'), '%', 1) }}
+      </div>
+      {% if du.steep_time_s %}
+      <h3 class="seg-sub">{{ t('seg.steep_part') }}</h3>
+      <dl class="kv">
+        <dt>{{ t('seg.steep_time') }}</dt><dd>{{ du.steep_time_s | duration }}</dd>
+        <dt>{{ t('seg.steep_mode') }}</dt><dd>{{ mode_label(du.steep_assist_level) }}</dd>
+        <dt>{{ t('seg.steep_gear') }}</dt><dd>{{ du.steep_gear if du.steep_gear is not none else '–' }}</dd>
+        <dt>{{ t('seg.steep_cad') }}</dt><dd>{{ du.steep_cadence_rpm | num }} {{ t('ride.f.cadence_unit') }}</dd>
+        <dt>{{ t('seg.steep_motor') }}</dt><dd>{{ du.steep_motor_share_pct | num }} %</dd>
+      </dl>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if dd.count %}
+    <section class="card">
+      <h2>{{ t('seg.descents') }}</h2>
+      <div class="figures">
+        {{ figure(dd.count, t('seg.count')) }}
+        {{ figure(dd.descent_m, t('seg.descent_m'), 'm') }}
+        {{ figure_text(dd.time_s | duration, t('seg.time_down')) }}
+        {{ figure(dd.avg_speed_kmh, t('seg.avg_speed'), 'km/h', 1) }}
+        {{ figure(dd.max_speed_kmh, t('seg.max_speed'), 'km/h', 1) }}
+        {{ figure(dd.steepest_grade_pct, t('seg.steepest'), '%', 1) }}
+        {% if dd.coast_share_pct is not none %}{{ figure(dd.coast_share_pct, t('seg.coast'), '%') }}{% endif %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+  <section class="card">
+    {% if a.gps.points > 1 %}<p class="muted small">{{ t('seg.hint_map') }}</p>{% endif %}
+    <div class="table-scroll" tabindex="0">
+    <table class="plain seg-table">
+      <tr><th>{{ t('seg.th.name') }}</th><th class="n">{{ t('seg.th.at') }}</th><th class="n">{{ t('seg.th.length') }}</th><th class="n">{{ t('seg.th.height') }}</th><th class="n">{{ t('seg.th.grade') }}</th><th class="n">{{ t('seg.th.max_grade') }}</th><th class="n">{{ t('seg.th.duration') }}</th><th class="n">{{ t('seg.th.speed') }}</th><th class="n">{{ t('seg.th.power') }}</th><th>{{ t('seg.th.mode') }}</th><th class="n">{{ t('seg.th.gear_changes') }}</th><th class="n">{{ t('seg.th.coast') }}</th><th class="n">{{ t('seg.th.stops') }}</th><th class="n">{{ t('seg.th.battery') }}</th></tr>
+      {% for x in sg.segments %}
+      <tr class="seg-row" data-from="{{ x.start_distance_m }}" data-to="{{ x.end_distance_m }}">
+        <td><button type="button" class="seg-btn" aria-pressed="false"><span aria-hidden="true">{{ '↗' if x.kind == 'climb' else '↘' }}</span> {{ t('seg.climb', n=x.number) if x.kind == 'climb' else t('seg.descent', n=x.number) }}</button></td>
+        <td class="n">{{ (x.start_distance_m / 1000) | num(1) }}</td><td class="n">{{ (x.length_m / 1000) | num(2) }} km</td><td class="n">{{ '+' if x.kind == 'climb' else '−' }}{{ x.height_m | num }} m</td>
+        <td class="n">{{ x.avg_grade_pct | num(1) }}</td><td class="n">{{ x.steepest_grade_pct | num(1) }}</td><td class="n">{{ x.duration_s | duration }}</td>
+        <td class="n">{{ x.avg_speed_kmh | num(1) }} / {{ x.max_speed_kmh | num(1) }}</td><td class="n">{{ x.avg_rider_power_w | num }} / {{ x.avg_motor_power_w | num }}</td>
+        <td>{{ mode_label(x.assist_level) }}</td><td class="n">{{ x.gear_changes }}</td><td class="n">{% if x.coast_share_pct is none %}–{% else %}{{ x.coast_share_pct | num }} %{% endif %}</td>
+        <td class="n">{% if x.stops %}{{ x.stops }} · {{ x.stop_time_s | duration }}{% else %}0{% endif %}</td><td class="n">{% if x.battery_used_pct is none %}–{% else %}{{ x.battery_used_pct }} %{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    {% if sg.laps %}
+    <h3 class="seg-sub">{{ t('seg.laps') }}</h3>
+    <div class="table-scroll" tabindex="0">
+    <table class="plain seg-table">
+      <tr><th>{{ t('seg.lap_th') }}</th><th class="n">{{ t('seg.th.duration') }}</th><th class="n">{{ t('seg.lap_climb') }}</th><th class="n">{{ t('seg.lap_descent') }}</th><th class="n">{{ t('seg.th.battery') }}</th></tr>
+      {% for l in sg.laps %}
+      <tr class="seg-row" data-from="{{ l.start_distance_m }}" data-to="{{ l.end_distance_m }}">
+        <td><button type="button" class="seg-btn" aria-pressed="false">{{ t('seg.lap', n=l.number) }}</button>{% if l.fastest_descent %} <span class="pill">{{ t('seg.fastest') }}</span>{% endif %}</td>
+        <td class="n">{{ l.duration_s | duration }}</td><td class="n">{{ l.climb_time_s | duration if l.climb_time_s else '–' }}</td><td class="n">{{ l.descent_time_s | duration }}</td>
+        <td class="n">{% if l.battery_used_pct is none %}–{% else %}{{ l.battery_used_pct }} %{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+
 <div class="block t-motor" id="sec-drive" data-jump="{{ t('ride.sec.drive') }}">
   <h2 class="section-title">{{ ico('cog') }}{{ t('ride.sec.drive') }}</h2>
 {% set cad_gear = {} %}{% for g, m in (a.gears.per_gear or {}).items() %}{% if m.avg_cadence_rpm and (m.moving_seconds or 0) >= 30 %}{% set _ = cad_gear.update({g: m.avg_cadence_rpm}) %}{% endif %}{% endfor %}
@@ -173,6 +253,8 @@
 {% if lh.grinding %}<p class="small" style="margin-top:0.6rem">{{ t('ride.d.load_hint', r=rng(lh.grinding) | trim) }}</p>{% endif %}
 {% if lh.heavy_starts %}<p class="small" style="margin-top:0.4rem">{{ t('ride.d.load_hint_starts', r=rng(lh.heavy_starts) | trim) }}</p>{% endif %}
 </section>{% endif %}
+{% set adv = a.get('advice') %}
+{% if adv %}<section class="card adv-card" id="advice-card"><h2>{{ t('adv.title') }}</h2>{{ advice_body(adv, adv.hints, t('adv.empty')) }}</section>{% endif %}
 <section class="card ai-card ai-drive" data-ai="drive" hidden><div class="ai-body"></div></section>
 </div>
 </div>

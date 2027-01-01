@@ -285,6 +285,10 @@
         const r = colorize(currentKey());
         addTrackLayers(map, r.features, 4.5);
         legend(r.items, r.ends);
+        // Hervorhebung eines Abschnitts: breiter Rand unter der farbigen Spur
+        map.addSource("segment", { type: "geojson", data: EMPTY_FC });
+        map.addLayer({ id: "segment", type: "line", source: "segment", layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#111417", "line-width": 14, "line-opacity": 0.85 } }, "track-casing");
         map.addSource("hover", { type: "geojson", data: EMPTY_FC });
         map.addLayer({ id: "hover", type: "circle", source: "hover",
           paint: { "circle-radius": 7, "circle-color": ink, "circle-stroke-color": cssVar("--surface", "#fffdf9"), "circle-stroke-width": 3 } });
@@ -308,6 +312,7 @@
           }
         });
         setup3d();
+        showSegment();
       } else if (previewPts.length > 1) {
         const c = cssVar("--alt", "#6b6f9a");
         map.addSource("preview", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: previewPts } } });
@@ -323,6 +328,43 @@
           .setLngLat(f.geometry.coordinates.slice(0, 2)).addTo(map);
       });
     });
+  }
+
+  // Gewählter Abschnitt {from, to} in Metern der Fahrt; Zuordnung zur Spur über die Strecke
+  let selected = null;
+
+  function showSegment() {
+    const t = mapState.track;
+    const src = mapState.ready && mapState.map.getSource("segment");
+    if (!src || !t || t.di < 0) return;
+    if (!selected) { src.setData(EMPTY_FC); return; }
+    const at = (d) => nearestIndex(t.samples.length, (k) => (t.samples[k] ? t.samples[k][t.di] : null), d);
+    let i = at(selected.from), j = at(selected.to);
+    if (i < 0 || j < 0) return;
+    if (j <= i) { i = Math.max(0, i - 1); j = Math.min(t.coords.length - 1, i + 2); }
+    const coords = t.coords.slice(i, j + 1);
+    if (coords.length < 2) return;
+    src.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } });
+    const box = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
+    mapState.map.fitBounds(box, { padding: 40, maxZoom: 16, duration: 600 });
+  }
+
+  function initSegments() {
+    const rowEls = document.querySelectorAll(".seg-row");
+    rowEls.forEach((row) => row.addEventListener("click", () => {
+      const btn = row.querySelector(".seg-btn");
+      const on = btn.getAttribute("aria-pressed") !== "true";
+      rowEls.forEach((other) => {
+        other.classList.remove("on");
+        other.querySelector(".seg-btn").setAttribute("aria-pressed", "false");
+      });
+      btn.setAttribute("aria-pressed", String(on));
+      row.classList.toggle("on", on);
+      selected = on ? { from: Number(row.dataset.from), to: Number(row.dataset.to) } : null;
+      showSegment();
+      const map = document.getElementById("map");
+      if (on && map && mapState.ready) map.scrollIntoView({ block: "nearest" });
+    }));
   }
 
   function showMarker(lngLat) {
@@ -907,6 +949,8 @@
   }
 
   /* ---------------------------------------------------------------- Start */
+
+  try { initSegments(); } catch (e) { console.error("Abschnitte:", e); }
 
   try { initTimeline(); } catch (e) { console.error("Zeitleiste:", e); }
 
