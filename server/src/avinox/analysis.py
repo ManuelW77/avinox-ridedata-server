@@ -14,7 +14,7 @@ from dataclasses import fields
 
 from .buried import RideStats, Session, match_ride
 from .ride_rec import Ride, Sample
-from .summary import MOVING_MIN_KMH, _intervals, summarize
+from .summary import MAX_GAP_S, MOVING_MIN_KMH, _intervals, summarize
 from .track import bounds, track_length_m, track_points
 
 ASSIST_LEVELS = {0: "aus", 1: "eco", 2: "trail", 3: "turbo", 4: "auto", 5: "boost"}
@@ -42,6 +42,8 @@ GRIND_MIN_S = 5
 GEAR_MIN_MOVING_S = 30
 """Gänge mit weniger Fahrzeit werden in der Karte „Motorlast je Gang“ weder gezeigt noch gemeldet."""
 """Mindestdauer eines zusammenhängenden Abschnitts mit schwerem Treten."""
+MIN_KM_VALUE_DISTANCE_M = 500
+"""Ab dieser Strecke in einer Stufe gibt es ``motor_wh_per_km`` (darunter wäre der Wert Zufall)."""
 
 
 def assist_name(level: int, custom_names: dict[int, str] | None = None) -> str:
@@ -109,7 +111,8 @@ def _series(samples: list[Sample], dts: list[int], max_points: int) -> dict:
         return {"bucket_s": 0, "fields": [], "rows": []}
     size = max(1, math.ceil(n / max_points))
     fields = ["offset_s", "distance_m", "altitude_m", "speed_kmh", "rider_power_w", "motor_power_w", "cadence_rpm",
-              "heart_rate_bpm", "battery_pct", "gradient_pct", "temperature_c", "assist_level", "gear"]
+              "heart_rate_bpm", "battery_pct", "gradient_pct", "temperature_c", "assist_level", "gear",
+              "rider_torque_nm", "motor_torque_nm"]
     rows = []
     offset = 0
     offsets = []
@@ -137,6 +140,8 @@ def _series(samples: list[Sample], dts: list[int], max_points: int) -> dict:
             avg(chunk, "temperature_c", 1),
             Counter(s.assist_level for s in chunk).most_common(1)[0][0],
             Counter(s.gear for s in chunk).most_common(1)[0][0],
+            avg(chunk, "rider_torque_nm", 1),
+            avg(chunk, "motor_torque_nm", 1),
         ])
     return {"bucket_s": size, "fields": fields, "rows": rows}
 
@@ -217,7 +222,9 @@ def _load_hints(per_gear: dict, starts: dict[str, int]) -> dict[str, list[int]]:
     return {"grinding": grinding, "heavy_starts": heavy}
 
 
-def _per_level(samples: list[Sample], dts: list[int], key) -> dict:
+def _per_level(samples: list[Sample], dts: list[int], key, motor_energy: bool = False) -> dict:
+    """``motor_energy``: zusätzlich ``motor_wh`` und ``motor_wh_per_km``, auf derselben Rechenbasis wie
+    ``motor_energy_wh`` in ``summarize`` (alle Samples, auch im Stand)."""
     grind = _grind_seconds(samples, dts)
     groups: dict[object, list[tuple[Sample, int]]] = {}
     grinds: dict[object, int] = {}
@@ -250,6 +257,42 @@ def _per_level(samples: list[Sample], dts: list[int], key) -> dict:
             "high_motor_seconds": sum(dt for s, dt in moving if s.motor_power_w >= HIGH_MOTOR_W),
             "grinding_seconds": grinds.get(k, 0),
         }
+        if motor_energy:
+            wh = sum(s.motor_power_w * dt for s, dt in items) / 3600
+            distance = out[str(k)]["distance_m"]
+            out[str(k)]["motor_wh"] = round(wh, 1)
+            out[str(k)]["motor_wh_per_km"] = round(wh / (distance / 1000), 1) if distance >= MIN_KM_VALUE_DISTANCE_M else None
+    return out
+
+
+def _assist_timeline(samples: list[Sample], dts: list[int], custom_names: dict[int, str] | None) -> list[dict]:
+    """Zusammenhängende Abschnitte gleicher Stufe auf der Zeitachse der Serie (``offset_s``).
+
+    Eine Aufzeichnungslücke (Abstand über ``MAX_GAP_S`` oder Rücksprung der Uhr) beendet den Abschnitt;
+    auf dieser Zeitachse hat die Pause selbst keine Länge.
+    """
+    out: list[dict] = []
+    t = 0
+    start: int | None = None
+    level = 0
+
+    def close() -> None:
+        nonlocal start
+        if start is not None:
+            out.append({"start_s": start, "end_s": t, "mode": assist_name(level, custom_names)})
+        start = None
+
+    for i, (s, dt) in enumerate(zip(samples, dts)):
+        if dt > 0:
+            if start is not None and s.assist_level != level:
+                close()
+            if start is None:
+                start, level = t, s.assist_level
+            t += dt
+        nxt = samples[i + 1].timestamp if i + 1 < len(samples) else None
+        if s.timestamp is not None and nxt is not None and not 0 <= nxt - s.timestamp <= MAX_GAP_S:
+            close()
+    close()
     return out
 
 
@@ -303,7 +346,7 @@ def analyze(
 
     points = track_points(ride)
     box = bounds(points)
-    per_mode = {assist_name(int(k), custom_names): v for k, v in _per_level(s, dts, lambda x: x.assist_level).items()}
+    per_mode = {assist_name(int(k), custom_names): v for k, v in _per_level(s, dts, lambda x: x.assist_level, motor_energy=True).items()}
     per_gear = {k: v for k, v in _per_level(s, dts, lambda x: x.gear).items() if k != "0"}
 
     starts = _starts_per_gear(s)
@@ -315,6 +358,7 @@ def analyze(
             "seconds_per_mode": {k: v["seconds"] for k, v in per_mode.items()},
             "per_mode": per_mode,
             "changes": _changes([x.assist_level for x in s]),
+            "timeline": _assist_timeline(s, dts, custom_names),
         },
         "gears": {
             "seconds_per_gear": {k: v["seconds"] for k, v in per_gear.items()},

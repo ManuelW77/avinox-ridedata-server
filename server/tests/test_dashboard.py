@@ -433,3 +433,9 @@ def test_mix_load_per_gear():
     assert g["per_gear"]["2"]["avg_motor_assist_power_w"] == round((200 * 100 + 100 * 300) / 400)
     assert g["starts_per_gear"] == {"2": 5, "10": 1}
     assert g["min_moving_s"] == 30 and "grinding" in g["load_hints"]
+
+
+def test_rows_without_assist_timeline(store, filled):
+    assert "timeline" in store.get_ride(filled["mon"])["analysis"]["assist"]
+    rows = dash.load_rows(store.db, TZ)
+    assert rows and all(r["assist"] and "timeline" not in r["assist"] and "per_mode" in r["assist"] for r in rows)

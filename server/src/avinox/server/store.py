@@ -35,7 +35,7 @@ from .db import Database
 
 log = logging.getLogger("avinox.store")
 
-PARSER_VERSION = 8
+PARSER_VERSION = 9
 """Erhöhen, wenn sich Parser oder Auswertung ändern – dann wird alles neu berechnet."""
 
 _SEG = r"[A-Za-z0-9_-]{1,64}"
@@ -114,6 +114,9 @@ def apply_mode_names(analysis: dict, names: dict[int, str]) -> dict:
     for key in ("seconds_per_mode", "moving_seconds_per_mode", "per_mode"):
         if key in assist:
             assist[key] = {mapping.get(k, k): v for k, v in assist[key].items()}
+    # Die Zeitleiste nennt die Stufe mit demselben Schlüssel wie ``per_mode``.
+    for part in assist.get("timeline") or []:
+        part["mode"] = mapping.get(part["mode"], part["mode"])
     return analysis
 
 

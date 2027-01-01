@@ -63,6 +63,8 @@
     {{ figure(s.avg_motor_power_w, t('ride.f.avg_motor'), 'W', 0, 'motor') }}
     {{ figure(s.avg_motor_assist_power_w, t('ride.f.avg_motor_assist'), 'W', 0, 'motor') }}
     {{ figure(s.max_motor_power_w, t('ride.f.max_motor'), 'W', 0, 'motor') }}
+    <div class="figure motor" title="{{ t('ride.f.motor_torque_tip') }}"><div class="v">{{ s.avg_motor_torque_nm | num(0) }}<small>Nm</small></div><div class="k">{{ t('ride.f.avg_motor_torque') }}</div></div>
+    {{ figure(s.max_motor_torque_nm, t('ride.f.max_motor_torque'), 'Nm', 0, 'motor') }}
     {{ figure(a.energy.motor_share_pct, t('ride.f.share'), '%') }}
     {% if a.battery.used_pct is not none %}{{ figure_text(a.battery.start_pct ~ ' → ' ~ a.battery.end_pct ~ ' %', t('ride.f.battery')) }}{% endif %}
   </div>
@@ -134,12 +136,24 @@
     <div class="chart-head"><h2>{{ t('ride.modes') }} <span class="muted small">{{ t('ride.while_moving') }}</span></h2><span class="muted small">{{ t('ride.changes', n=a.assist.changes) }}</span></div>
     {% set mv_modes = {} %}{% for n, m in a.assist.per_mode.items() %}{% set _ = mv_modes.update({n: m.moving_seconds if m.moving_seconds is defined else m.seconds}) %}{% endfor %}
     {{ bars(mv_modes, 'motor') }}
-    <table class="plain" style="margin-top:0.9rem">
-      <tr><th>{{ t('ride.th.mode') }}</th><th class="n">{{ t('ride.th.distance') }}</th><th class="n">{{ t('ride.th.avg_kmh') }}</th><th class="n">{{ t('ride.th.avg_motor') }}</th><th class="n">{{ t('ride.th.avg_rider') }}</th></tr>
+    {% set timeline = a.assist.get('timeline') %}
+    {% if a.assist.per_mode | length > 1 and timeline %}
+    <div class="timeline" id="mode-timeline">
+      <div class="tl-band" role="img" aria-label="{{ t('ride.timeline') }}"></div>
+      <div class="tl-axis" aria-hidden="true"></div>
+      <div class="legend"></div>
+    </div>
+    {% endif %}
+    {% set has_wh = a.assist.per_mode.values() | selectattr('motor_wh', 'defined') | list %}
+    <div class="table-scroll">
+    <table class="plain modes">
+      <tr><th>{{ t('ride.th.mode') }}</th><th class="n">{{ t('ride.th.distance') }}</th><th class="n">{{ t('ride.th.avg_kmh') }}</th><th class="n">{{ t('ride.th.avg_motor') }}</th><th class="n">{{ t('ride.th.avg_rider') }}</th><th class="n">Wh</th><th class="n">Wh/km</th></tr>
       {% for name, m in a.assist.per_mode.items() %}
-      <tr{% if m.distance_m < 500 %} class="muted"{% endif %}><td>{{ name }}</td><td class="n">{{ (m.distance_m / 1000) | num(1) }} km</td><td class="n">{{ m.avg_moving_speed_kmh | num(1) }}</td><td class="n">{{ m.avg_motor_power_w | num }} W</td><td class="n">{{ m.avg_pedaling_power_w | num }} W</td></tr>
+      <tr{% if m.distance_m < 500 %} class="muted"{% endif %}><td>{{ name }}</td><td class="n">{{ (m.distance_m / 1000) | num(1) }} km</td><td class="n">{{ m.avg_moving_speed_kmh | num(1) }}</td><td class="n">{{ m.avg_motor_power_w | num }} W</td><td class="n">{{ m.avg_pedaling_power_w | num }} W</td><td class="n">{{ m.get('motor_wh') | num(0) }}</td><td class="n">{{ m.get('motor_wh_per_km') | num(1) }}</td></tr>
       {% endfor %}
     </table>
+    </div>
+    {% if has_wh %}<p class="muted small" style="margin-top:0.6rem">{{ t('ride.modes_energy_note') }}</p>{% endif %}
     {% if a.assist.seconds_per_mode.keys() | select('match', 'eigen_') | list %}<p class="muted small" style="margin-top:0.6rem">{{ t('ride.custom_modes_html') | trim }}</p>{% endif %}
   </section>
   <section class="card">
@@ -302,7 +316,7 @@
   </form>
 </dialog>
 
-<script type="application/json" id="ride-data">{{ {"id": ride.id, "series": a.series, "modes": mode_names, "map_style": map_style, "preview": a.gps.preview} | tojson }}</script>
+<script type="application/json" id="ride-data">{{ {"id": ride.id, "series": a.series, "modes": mode_names, "map_style": map_style, "preview": a.gps.preview, "timeline": a.assist.get("timeline") or []} | tojson }}</script>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', path='jumpnav.js').path }}" defer></script>
